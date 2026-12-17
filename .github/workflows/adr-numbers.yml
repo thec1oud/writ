@@ -3,21 +3,15 @@
 # run .githooks/lib/adr-numbers.sh (ADR 0015).
 name: adr-numbers
 
+# No path filter: this is a required check, and a required check that never starts blocks
+# the pull request. It takes seconds, and a change outside docs/adr finds nothing.
 on:
   pull_request:
     # edited covers a change of base branch, which changes what the numbers are checked against.
     types: [opened, synchronize, reopened, edited]
-    paths:
-      - "docs/adr/**"
-      - ".githooks/**"
-      - ".github/workflows/adr-numbers.yml"
   # After a merge: two pull requests can each pass against a base the other has not reached yet.
   push:
     branches: [dev, master]
-    paths:
-      - "docs/adr/**"
-      - ".githooks/**"
-      - ".github/workflows/adr-numbers.yml"
 
 permissions:
   contents: read
