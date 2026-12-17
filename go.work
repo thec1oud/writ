@@ -1,0 +1,21 @@
+// The workspace joins the three modules of this repository so that editors,
+// gopls and every `go` command run from any directory see one project.
+//
+//   .      writ itself: the command, the controller, writ-target and the
+//          built-in plugins.
+//   ./sdk  the contract a driver, a builder or another plugin is written
+//          against. It is a module of its own so that code outside this
+//          repository can depend on it alone, at its own version, without
+//          the rest of writ.
+//   ./tools  the pinned development tools. Never built into anything shipped.
+//
+// See docs/adr/0003-three-modules-in-a-workspace.md for why there are exactly
+// three, and not one or one per component.
+
+go 1.27.5
+
+use (
+	.
+	./sdk
+	./tools
+)

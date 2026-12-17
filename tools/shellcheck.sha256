@@ -1,0 +1,21 @@
+# Checksums of the upstream shellcheck release archives, verified by the
+# Makefile before the binary is installed into build/tools. shellcheck is not
+# written in Go, so it cannot be pinned in tools/go.mod like the other tools;
+# pinning the archive and its hash is the equivalent (ADR 0007).
+#
+# Covers Apple Silicon and Intel Macs, and x86_64 and aarch64 Linux.
+#
+# To move to a new version, change SHELLCHECK_VERSION in the Makefile and
+# regenerate every line here:
+#
+#   V=v0.11.0
+#   for p in darwin.aarch64 darwin.x86_64 linux.x86_64 linux.aarch64; do
+#     curl -sSL -o "shellcheck-$V.$p.tar.gz" \
+#       "https://github.com/koalaman/shellcheck/releases/download/$V/shellcheck-$V.$p.tar.gz"
+#   done
+#   sha256sum shellcheck-$V.*.tar.gz
+#
+339b930feb1ea764467013cc1f72d09cd6b869ebf1013296ba9055ab2ffbd26f  shellcheck-v0.11.0.darwin.aarch64.tar.gz
+c2c15e08df0e8fbc374c335b230a7ee958c313fa5714817a59aa59f1aa594f51  shellcheck-v0.11.0.darwin.x86_64.tar.gz
+68a8133197a50beb8803f8d42f9908d1af1c5540d4bb05fdfca8c1fa47decefc  shellcheck-v0.11.0.linux.aarch64.tar.gz
+b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6  shellcheck-v0.11.0.linux.x86_64.tar.gz
