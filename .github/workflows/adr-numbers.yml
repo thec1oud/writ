@@ -25,7 +25,8 @@ permissions:
 # No concurrency block: the check takes seconds, and a newer push simply runs it again.
 
 jobs:
-  check:
+  # Named apart from check.yml's job: a required status check is chosen by job name.
+  adr-numbers:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
