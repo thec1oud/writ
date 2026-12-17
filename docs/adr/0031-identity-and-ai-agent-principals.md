@@ -1,6 +1,6 @@
 # ADR 0031 — People and CI sign with OIDC identities, and each AI agent has an identity of its own
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

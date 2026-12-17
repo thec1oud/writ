@@ -1,6 +1,6 @@
 # ADR 0027 — Steps are built-in kinds or declared `exec` steps; an interrupted unsafe step becomes unknown; release steps run on a named runner
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

@@ -1,6 +1,6 @@
 # ADR 0033 — Specs are strict YAML, validated against a JSON Schema made from the Go types
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

@@ -1,6 +1,6 @@
 # ADR 0032 — Journal events are chained, signed, and kept on write-once storage
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

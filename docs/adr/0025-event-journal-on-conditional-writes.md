@@ -1,6 +1,6 @@
 # ADR 0025 — The journal is event-sourced, one immutable object per event, on stores that offer create-if-absent writes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

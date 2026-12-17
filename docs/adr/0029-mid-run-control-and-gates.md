@@ -1,6 +1,6 @@
 # ADR 0029 — A run can pause, retry and wait at gates; changing what it does ends it and needs a new plan
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

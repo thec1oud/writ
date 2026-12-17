@@ -1,6 +1,6 @@
 # ADR 0002 — License writ under the Apache License 2.0
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

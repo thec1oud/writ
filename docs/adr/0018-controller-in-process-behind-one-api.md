@@ -1,6 +1,6 @@
 # ADR 0018 — The controller is a library behind one protobuf API, run in-process now and served by `writ server` later
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

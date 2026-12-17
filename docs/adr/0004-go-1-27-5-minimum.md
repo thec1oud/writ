@@ -1,6 +1,6 @@
 # ADR 0004 — Require Go 1.27.5, and let the minimum carry security fixes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

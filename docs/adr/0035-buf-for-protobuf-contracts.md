@@ -1,6 +1,6 @@
 # ADR 0035 — The Buf CLI, pinned with the other tools, generates, lints and guards the protobuf contracts
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

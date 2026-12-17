@@ -1,6 +1,6 @@
 # ADR 0026 — A run holds its environment's lease until it ends, and hosts refuse older lease epochs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

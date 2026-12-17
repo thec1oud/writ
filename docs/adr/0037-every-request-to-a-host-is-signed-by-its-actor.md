@@ -1,6 +1,6 @@
 # ADR 0037 — Every request to a host is signed by the principal who makes it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

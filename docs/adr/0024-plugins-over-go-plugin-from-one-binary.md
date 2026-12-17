@@ -1,6 +1,6 @@
 # ADR 0024 — Plugins speak gRPC through go-plugin, and the first ones ship inside the `writ` binary
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

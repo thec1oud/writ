@@ -1,6 +1,6 @@
 # ADR 0006 — Require GNU Make 4.0+ and keep recipes portable between BSD and GNU
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

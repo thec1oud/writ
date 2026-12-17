@@ -1,6 +1,6 @@
 # ADR 0017 — Build writ for its author's systems first, designed to become a product, with "approve exactly, prove afterwards" as its headline
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

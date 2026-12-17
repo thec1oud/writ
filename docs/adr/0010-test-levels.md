@@ -1,6 +1,6 @@
 # ADR 0010 — Test levels: unit tests own their dependencies, an integration suite tests the contracts
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

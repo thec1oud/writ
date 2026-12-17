@@ -1,6 +1,6 @@
 # ADR 0016 — An ADR is accepted by its author in the pull request that brings it, and its deciders are recorded
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

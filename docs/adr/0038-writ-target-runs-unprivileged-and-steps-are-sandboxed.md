@@ -1,6 +1,6 @@
 # ADR 0038 — `writ-target` runs unprivileged, steps run sandboxed, and releases are read-only to the services that use them
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

@@ -1,6 +1,6 @@
 # ADR 0028 — Rollback is a plan to the previous release, approved together with the deploy
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

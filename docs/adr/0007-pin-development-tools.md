@@ -1,6 +1,6 @@
 # ADR 0007 — Pin development tools inside the repository
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

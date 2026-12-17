@@ -1,6 +1,6 @@
 # ADR 0001 — Name the tool writ
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

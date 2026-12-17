@@ -1,6 +1,6 @@
 # ADR 0011 — Testify's `require` for test assertions
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

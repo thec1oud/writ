@@ -1,6 +1,6 @@
 # ADR 0034 — The journal is the only record, and telemetry is derived from it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

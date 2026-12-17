@@ -1,6 +1,6 @@
 # ADR 0030 — SOPS and OpenBao are the first secret stores, chosen at `writ init`, and secrets are read on the host
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

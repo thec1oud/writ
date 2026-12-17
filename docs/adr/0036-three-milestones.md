@@ -1,6 +1,6 @@
 # ADR 0036 — writ is built in three milestones: solo, team, product seams
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

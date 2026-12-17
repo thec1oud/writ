@@ -1,6 +1,6 @@
 # ADR 0015 — Refuse a colliding ADR number on push and on pull requests
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

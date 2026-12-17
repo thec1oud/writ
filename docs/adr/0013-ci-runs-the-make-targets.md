@@ -1,6 +1,6 @@
 # ADR 0013 — CI runs the make targets, with pinned actions and no credentials
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 

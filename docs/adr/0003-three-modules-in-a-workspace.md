@@ -1,6 +1,6 @@
 # ADR 0003 — Three Go modules in one workspace: writ, sdk and tools
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

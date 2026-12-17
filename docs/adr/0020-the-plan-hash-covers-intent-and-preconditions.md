@@ -1,6 +1,6 @@
 # ADR 0020 — The plan hash covers the plan's intent and each step's precondition, re-checked just before the step runs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 
