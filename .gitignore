@@ -1,0 +1,11 @@
+# Build output: pinned tools, binaries, coverage, release artifacts.
+/build/
+/dist/
+
+# Environment files hold secrets. Only an example may be committed.
+.env*
+!.env.example
+
+# Editors.
+.idea/
+.vscode/
