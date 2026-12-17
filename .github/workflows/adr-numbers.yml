@@ -1,7 +1,6 @@
 # Refuses an ADR whose number is already taken on the branch a pull request
 # merges into, by the same rule .githooks/pre-push applies at push time: both
-# run .githooks/lib/adr-numbers.sh (ADR 0015). adr-accept calls this workflow
-# and accepts nothing unless it passes (ADR 0016).
+# run .githooks/lib/adr-numbers.sh (ADR 0015).
 name: adr-numbers
 
 on:
@@ -19,15 +18,11 @@ on:
       - "docs/adr/**"
       - ".githooks/**"
       - ".github/workflows/adr-numbers.yml"
-  # From adr-accept (ADR 0016). Called this way, the github context is the caller's: a
-  # pull_request_review event, which carries the same pull_request fields as a pull_request event.
-  workflow_call:
 
 permissions:
   contents: read
 
-# No concurrency block: in a called workflow it would be evaluated with the caller's context, and
-# could queue this check behind the very run that called it. It takes seconds.
+# No concurrency block: the check takes seconds, and a newer push simply runs it again.
 
 jobs:
   check:
