@@ -1,7 +1,8 @@
 # writ
 
 Deployment done right: a plan is computed, reviewed and approved, and exactly
-that plan is carried out, with every step checked, journaled and attributed.
+that plan is carried out, with the approval verified on every host and every
+step checked, journaled and attributed.
 
 **Status:** the repository's foundations and design. No part of writ itself is
 built yet; the design is in [docs/architecture.md](docs/architecture.md).
@@ -42,8 +43,8 @@ Everything else is pinned and installed into `build/` by `make setup`
 
 | Path | Holds |
 |---|---|
-| `.` | The `github.com/thec1oud/writ` module: the command, the controller and the agent. |
-| `sdk/` | The `github.com/thec1oud/writ/sdk` module: the contract steps, drivers and plugins are written against, versioned on its own. |
+| `.` | The `github.com/thec1oud/writ` module: the command, the controller and its API, `writ-target`, and the built-in plugins. |
+| `sdk/` | The `github.com/thec1oud/writ/sdk` module: the plugin contract (protobuf over gRPC), versioned on its own. |
 | `tools/` | A module that pins the development tools. Never built into anything shipped. |
 | `docs/` | The architecture and the decision records. |
 | `.githooks/` | The pre-push hook and the ADR-number check it shares with CI. |

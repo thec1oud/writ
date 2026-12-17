@@ -1,148 +1,440 @@
 # Architecture
 
-**Status: proposed design.** Nothing here is built yet. Each part becomes a
-decision record in [adr/](adr/) when it is settled, and this page is updated to
-match; where the two disagree, the accepted ADR is right.
+**Status: designed, not built.** Each part below names the decision record in
+[adr/](adr/) that settles it. Where this page and an accepted ADR disagree, the
+ADR is right.
 
 ## What writ is for
 
-writ takes software from a built artifact to a running release on a target,
-and makes every step of that journey reviewable, observable, attributable and
-safe to repeat. It is not tied to one language, one kind of artifact or one
-kind of target:
+writ takes software from an artifact, named by its content, to a running
+release on the hosts it is deployed to. **It applies exactly the plan that was
+approved, verifies that approval on every host, and proves afterwards what ran,
+who asked for it, and whether each step's check passed, for people and AI
+agents alike** ([ADR 0017](adr/0017-purpose-and-headline.md)).
 
-- **Where it runs from:** a workstation, a CI job, or an agent acting on
-  someone's behalf.
-- **What it deploys:** Go binaries first; later web bundles, mobile builds, and
-  Node and Python artifacts, through builders.
-- **Where it deploys to:** virtual and bare metal servers under systemd first;
-  later containers, orchestrators and cloud APIs, through drivers.
+- **Who it is for first:** its author's own systems, binaries running under
+  systemd on hosts reached over SSH. It is published under the Apache License
+  2.0 and designed from the start to become a production-ready product for
+  others, enterprises included, without a rewrite: every seam (the API,
+  identity, policy, audit, the plugin contract) is chosen to scale.
+- **What it assumes about what it deploys:** nothing. writ never names a
+  language, a framework, a database or a migration tool. It offers general
+  kinds of step, and guards around them, for what deployments do: install,
+  switch, restart, check, and run a command once per release.
+- **Where it runs from:** a workstation, a CI job, or an AI agent acting as a
+  principal of its own.
+
+The headline is the tie-breaker when features conflict. It is expected to
+change as writ moves towards a full product.
+
+### Terms
+
+| Term | Means |
+|---|---|
+| **spec** | The YAML a person writes: application, artifacts, environments, targets, steps, secrets by reference |
+| **plan** | What the planner makes from a spec and what targets report: a graph of steps, named by its hash |
+| **run** | One execution of one approved plan |
+| **controller** | The code that plans, holds leases, orders steps and writes the journal |
+| **`writ-target`** | The binary on each host that verifies and runs steps |
+| **agent** | Always an **AI agent**, a principal. The program on a host is `writ-target`, never "the agent" |
+| **trust root** | The signed policy on each host that says whom to trust |
 
 ## The failures it is designed against
 
-Each of these is a real way hand-written deployment scripts fail. Each one
-names the property that rules it out.
+Each is a real way hand-written deployment scripts fail. Each names the
+property that rules it out, and where that property is enforced.
 
 | Failure | The property that prevents it |
 |---|---|
-| A connection drops during a long, silent step, and the deploy hangs or dies half way | No step depends on a live connection to finish or to report |
-| Two deploys from one machine overwrite each other's build | One run per environment at a time, held by the controller, not a workstation |
-| A script reads the environment from a leftover variable instead of its arguments | Every input is explicit, typed and validated; nothing is read from ambient state |
-| One flag letter means two things, and the runbook writes down the wrong one | Inputs have one schema, checked, and the documentation is generated from it |
-| A rollback restores nothing, and a failure path reports success | An undo is a step, tested like any other, and a failed step can never end in "done" |
-| A stale checkout is deployed and rolls back shared state for every server | Only a built, signed artifact, named by its content, can be deployed; never a working tree |
-| Every server rebuilds the same release, each a little different | An artifact is built once and carried; servers only receive it |
-| Steps that must run once per release (database migrations, shared functions) run once per server | Steps are scoped: once per release, once per target |
-| "done" is printed as soon as the service restart command returns | A step is done only when its check passes |
-| A password lands in a boot log, or in the process list as an argument | Secrets never reach a log, an argument or an error (ADR 0012) |
-| A release is a page of manual steps around the deploy command | A runbook is a plan, with checks, not prose |
-| Merges race each other's deploys | One queue per environment |
-| A bulk retry overloads production | Steps declare their cost and preconditions, and the plan shows them |
+| A connection drops during a long, silent step, and the deploy hangs or dies half way | Steps run on the host as systemd units that outlive the connection; results are collected afterwards |
+| Two deploys overwrite each other | One run per environment, held by a lease that never expires on its own, fenced on every host |
+| A script reads the environment from a leftover variable instead of its arguments | Every input is explicit, typed and validated against one schema; nothing is read from ambient state |
+| One flag letter means two things, and the runbook writes down the wrong one | One schema, generated from the code, with documentation generated from it |
+| A rollback restores nothing, and a failure path reports success | Rollback is an approved plan to the previous release; a step is done only when its check passes |
+| A stale checkout is deployed and rolls back shared state for every server | Only artifacts named by digest, with signatures or provenance the host's trust root accepts, are installed |
+| Every server rebuilds the same release, each a little different | An artifact is produced once by a builder and carried by digest; hosts only receive it |
+| Steps that must run once per release run once per server | Steps are scoped once per release or once per target; release steps run on a named runner |
+| "done" is printed as soon as the service restart command returns | A restart is done only when the unit is active, started after the switch, and its health check passes |
+| A password reaches a log or the process list | Secrets are read on the host and never reach writ's logs, arguments, errors or journal; services get them as systemd credentials by default |
+| A release is a page of manual steps around the deploy command | A runbook is a plan, with checks and gates, not prose |
+| Merges race each other's deploys | The lease; later, a queue per environment in the server |
+| A bulk retry overloads production | Plans roll out in declared batches that halt after a set number of failures, and a retry runs only what the plan holds |
+
+A deployed program that prints its own secrets is outside what writ can
+prevent; the plan shows where a weaker delivery mode is in use
+([ADR 0012](adr/0012-secrets-never-leave-their-type.md)).
 
 ## Invariants
 
-1. **A run carries out exactly the plan that was approved**, named by its
-   hash. Any change makes a new plan, which needs approving again.
-2. **Only artifacts built once, named by their content and signed are
-   deployed.** Targets refuse anything else.
-3. **No step depends on a live connection** between the controller and a
-   target to finish, or to report how it finished.
-4. **Every input is explicit.** Nothing is read from ambient environment
-   variables or the working directory unless the plan names it.
-5. **A step is done only when its check passes.** A failure is reported as a
-   failure, always.
-6. **Secrets never appear** in a log, an argument, an error, a trace, the
-   journal or a fixture (ADR 0012).
-7. **Every action is attributed** to an identity, person or agent, and
-   journaled before and after it happens.
+Each one names where it is enforced. "The host" means `writ-target`, which
+does not trust the machine that sent it work.
+
+1. **A run carries out only a plan whose hash carries valid approvals**, once.
+   Checked by the controller and **by the host** before every step.
+2. **The host acts only on requests signed by a principal the trust root
+   allows to make them.** The SSH key is transport, never authority.
+3. **Only artifacts named by digest, verified by a verifier the trust root
+   binds to their builder, are installed.** Checked by the host.
+4. **No step depends on a live connection** to finish or to report how it
+   finished. Provided by systemd and the host's own result records.
+5. **Every input is explicit.** Nothing is read from ambient environment
+   variables or the working directory unless the spec names it.
+6. **Each step's precondition is re-checked just before it runs**; a failed
+   precondition invalidates the plan, never the check.
+7. **A step is done only when its check passes.** An interrupted step that is
+   not safe to re-run, and whose check does not pass, is *unknown*, and the run
+   stops for a person's recorded decision.
+8. **Secrets never reach** writ's logs, arguments, errors, traces, journal or
+   fixtures, and are read only on the host (ADRs 0012, 0030).
+9. **Every action is attributed** to a distinct identity, person, CI, AI agent
+   or host, and recorded before and after it happens in a journal that is
+   chained and signed, and on a team store kept on write-once storage.
+10. **Nothing on the host runs with more privilege than it needs**:
+    `writ-target` is unprivileged, steps are sandboxed, releases are read-only
+    to their services (ADR 0038).
 
 ## The shape
 
+```
+ writ (CLI, CI, AI agent)
+ ├─ controller, in-process ──── API (protobuf, Connect) ─── later: writ server, web UI, MCP
+ │    ├─ planner ─ spec (YAML + JSON Schema)
+ │    ├─ journal, leases, plans, approvals ─── store: local dir │ S3-compatible │ Postgres
+ │    └─ plugins (go-plugin, gRPC subprocesses)
+ │         ├─ driver: systemd over SSH ─────────────┐
+ │         ├─ builders: local, OCI, …              │ SSH forced command
+ │         └─ secret stores: references only       ▼
+ │                                       writ-target on each host (unprivileged)
+ │                                         ├─ signed requests, trust root (quorum-rotated) + Cedar
+ │                                         ├─ fixed verifiers (digest, signatures, provenance)
+ │                                         ├─ secret fetchers: SOPS (host age key), OpenBao (host identity)
+ │                                         ├─ lease epoch, nonces, freeze marker
+ │                                         └─ steps as sandboxed transient units → signed result records
+```
+
+### The controller and its API
+
+The controller is a library behind **one API, defined in protobuf and served
+with Connect**, so the same handler speaks gRPC, gRPC-Web and JSON over HTTP.
+In the first milestones the command runs the controller **in-process** and
+calls the API through its generated client, against a shared store. Later
+`writ server` runs the same controller and serves the same API over the
+network; the command becomes a remote client, and a web interface and an MCP
+server for AI agents are clients of the same API
+([ADR 0018](adr/0018-controller-in-process-behind-one-api.md)).
+
+While the controller runs in-process, anyone holding the store's credentials
+can skip its checks. That is why every check that matters is repeated on the
+host. The future server's requirements are recorded now: OIDC only, no
+passwords, nothing unauthenticated beyond a health check, short sessions, no
+secret values held, and no host trusting it without its own checks.
+
+### `writ-target`
+
+A small binary on each host, reached only through a hardened **SSH forced
+command**; it is not a daemon and opens no port
+([ADR 0019](adr/0019-writ-target-over-an-ssh-forced-command.md)). For every
+request it:
+
+1. verifies that the **request is signed by its principal** and that Cedar
+   allows that principal the action, refusing replayed nonces
+   ([ADR 0037](adr/0037-every-request-to-a-host-is-signed-by-its-actor.md));
+2. verifies the plan's approvals against its trust root, the artifact against
+   the verifier its builder is bound to, and the lease epoch against the
+   highest it has seen for the environment;
+3. refuses anything while the environment is frozen or its trust root has
+   expired;
+4. reads the secrets the plan references, itself (see Secrets);
+5. runs the step as a **sandboxed systemd transient unit**, which outlives the
+   SSH session, and writes the step's result to its own record, signed with
+   the host's key;
+6. reports results when asked, so a controller that lost the connection, or a
+   different machine resuming the run, collects them afterwards.
+
+It runs as an **unprivileged deploy user**; a polkit rule lets it manage only
+`writ-*` units and the services the trust root names. writ never writes unit
+files: services and the paths they read are installed by an administrator.
+Releases are read-only to the services that run them, archives are extracted
+without leaving the release directory, and a release's digest is checked again
+before every switch
+([ADR 0038](adr/0038-writ-target-runs-unprivileged-and-steps-are-sandboxed.md)).
+
+`writ init-target`, run by an administrator, verifies `writ-target` against
+writ's release signature and provenance, installs it with the first trust root,
+the host's keys, the polkit rule, the service units and an sshd block that
+allows public keys only and no forwarding, and pins the host's SSH key.
+`writ-target` accepts upgrades of itself only when signed by the `writ-release`
+identity in the trust root, and never a lower version. A daemon that connects
+out, for hosts SSH cannot reach, is a later transport around the same step
+executor.
+
+### Specs
+
+A spec is **YAML, decoded strictly** (unknown fields, duplicate keys, anchors
+and aliases are errors, nothing is coerced, identifiers may not hold control,
+bidirectional or invisible characters, and size is limited), and validated
+against a **JSON Schema generated from the Go types**. Plugins contribute their
+own schema fragments through the plugin protocol. The same schema gives editors
+completion and validation, and the reference documentation is generated from it
+([ADR 0033](adr/0033-spec-is-strict-yaml-with-a-generated-schema.md)).
+
 ### Plans
 
-A specification, as data, declares the application, its artifacts, its
-environments and targets, and the stages of a release. The planner compares it
-with what each target reports and produces a plan: a graph of steps, hashed.
-The plan is what is reviewed and approved; applying runs that hash and nothing
-else (the plan-then-apply model of Terraform).
+The planner compares the spec with what each target reports and produces a
+plan: a graph of steps. **The plan hash** is SHA-256 over a canonical
+serialisation (RFC 8785) of a versioned plan format holding:
+
+- the spec's digest, and the inputs, with secrets by reference only;
+- the artifacts' digests and the set of targets;
+- the step graph, each step with its parameters, its check, its rerun rule and
+  its undo;
+- **each step's precondition**, as an assertion about the target ("foo runs
+  release X");
+- the hash of the plan's own rollback plan, from the second milestone;
+- an expiry.
+
+The plan is stored in its canonical form and hashed over exactly those bytes,
+so no two readers can see different plans behind one hash. An approved plan
+runs once. Preconditions are re-checked just before each step runs. Drift that
+does not touch a precondition cannot invalidate an approval; drift that does
+stops the run at that step as *plan invalidated*, and a new plan must be
+approved
+([ADR 0020](adr/0020-the-plan-hash-covers-intent-and-preconditions.md)).
+
+### Approvals
+
+An approval is an **in-toto Statement whose subject is the plan hash, in a DSSE
+envelope**, the format cosign and SLSA use. Signers are pluggable: an SSH key
+first, then Sigstore keyless through an OIDC identity, and KMS or file keys for
+sites that work offline. The host checks the signatures and the signers against
+its trust root ([ADR 0021](adr/0021-approvals-are-signed-attestations.md)).
+
+**What is signed is what is seen.** The approving command computes the hash
+itself from the plan's bytes, never signs a hash it was given, and renders the
+plan from those bytes with control and invisible characters escaped, as a
+difference from what is running, with every `exec` command verbatim and every
+artifact's provenance. By default production needs **two distinct people, not
+the plan's author**; a trust root may lower that to one with an explicit,
+signed `solo: true` that every plan shows
+([ADR 0031](adr/0031-identity-and-ai-agent-principals.md)).
+
+### The trust root and policy
+
+Each host holds a **trust root**: a versioned document with a fixed typed
+schema (policy admins and their threshold, signers, identities and their kinds,
+hosts with their keys, the `writ-release` identity, builders and the verifier
+each is bound to per environment, revocations) and a set of
+**Cedar** policies for who may do what. `writ init-target` installs the first
+version. Each later version must be signed by a threshold of the *current*
+version's admins, and a host refuses a version lower than the one it holds:
+the root rotation of The Update Framework
+([ADR 0022](adr/0022-trust-root-rotated-by-quorum-with-cedar-policy.md)).
+
+A deploy can therefore never change whom a host trusts. Each version expires,
+so a stale root cannot be kept in force by withholding its successor, and
+signers can be revoked outright or from the time they were compromised.
 
 ### Steps
 
-Every step has four parts:
+Every step has a precondition, an action, a check, a rerun rule and an undo
+([ADR 0027](adr/0027-step-model.md)).
 
-- a **precondition** that must hold before it runs;
-- an **action**, which is safe to run twice;
-- a **check** that decides whether it worked;
-- an **undo**, or an explicit statement that there is none.
+- **Built-in kinds**, whose idempotency writ tests: receive and verify an
+  artifact; install it to `releases/<digest>`; switch `current` by an atomic
+  symlink rename; restart a unit, done only when the unit is active with a start
+  time after the switch and its health check passes; check over HTTP, TCP or a
+  command.
+- **`exec` steps** run a user's command, as an argument list, never through a
+  shell string, sandboxed. Each declares its check and `rerun: safe | unsafe`.
+  Policy can forbid them in an environment or require more approvals for them.
+- **Rollout batches:** per-target steps run in the batches the plan declares,
+  with a pause between them and a number of failures that halts the run.
+- **Scope:** once per target, or once per release. A release-scoped step runs
+  on the target or target role the spec names as its **runner**, through
+  `writ-target`, under the lease epoch. A dedicated job host is a target with
+  that role.
+- **Resuming** after an interruption: a step whose check passes is done; a
+  safe one runs again; an unsafe one whose check fails becomes **unknown** and
+  the run stops for a person's decision, recorded with a reason.
 
-Steps are scoped **once per release** (schema migrations, shared database
-functions, message broker topology) or **once per target** (receive, switch,
-restart). Database changes are undone by the expand-and-contract pattern, where
-the previous release keeps working on the new schema, not by reversing
-migrations.
+Migrations are `exec` steps scoped once per release. writ never names a
+migration tool; the tool's own lock guards the database, because a database
+does not check writ's fencing token. Changes that the previous release must
+survive follow the expand-and-contract pattern, which is documented, not
+enforced.
 
-### The journal
+### Rollback
 
-The controller writes every step's state to an append-only journal before and
-after it runs. A run that is interrupted, by a lost connection or a stopped
-controller, resumes from the journal instead of starting again (the durable
-execution model of workflow engines such as Temporal). Leases per environment
-and per target, with fencing tokens, keep runs from overlapping.
+**Rollback is a plan that deploys the previous release's digests.** The
+forward plan carries the hash of its rollback plan, so one approval covers
+both, and a rollback in an incident runs a plan that was already approved. On
+each target, if the check after a switch fails, writ switches back and restarts
+automatically, and journals it. A rollback plan's preconditions include that
+its forward release is still the one running, so it cannot later be replayed
+as a downgrade. A release-scoped step declares `undo: none` or an undo `exec`
+step ([ADR 0028](adr/0028-rollback-is-a-pre-approved-release-plan.md)).
 
-### The agent
+### Control during a run
 
-A small binary on each target connects out to the controller over mutually
-authenticated TLS; nothing connects in. It runs the step locally, so a
-migration survives a lost connection, buffers its events and delivers them when
-it reconnects.
+- **Pausing** (`--stop-before <step>`) and inspecting are free.
+- **Retry** follows the step's check and rerun rule.
+- **Gates** are steps that wait for a signed attestation, such as approval of a
+  canary before the rest; staged rollouts are approved inside the plan.
+- **Skipping** is allowed only for steps the plan marks skippable.
+- **Changing an input** ends the run as *superseded at step k*. The planner
+  plans again from what the targets now report, and that plan is approved
+  again.
 
-### Drivers and builders
+No exception to "exactly the approved plan" exists
+([ADR 0029](adr/0029-mid-run-control-and-gates.md)).
 
-The core knows only steps. Drivers know targets (systemd through the agent,
-containers, orchestrators, cloud APIs); builders know artifacts; secret stores
-and notifiers plug in the same way. They are written against the `sdk` module
-and run as separate processes behind a versioned protocol, so a failing plugin
-cannot take the controller down.
+### The journal, leases and resuming
 
-### Artifacts
+The controller records every step before and after it runs in an
+**event-sourced journal**: one immutable object per event,
+`runs/<id>/events/<seq>`, written only if it does not already exist, so the
+store guarantees append-only order and two writers can never both write event
+N. Stores sit behind one internal interface: a local directory for one person,
+S3-compatible storage with conditional writes for a team, Postgres for the
+server. A team bucket has versioning, write-once retention, no public access
+and customer-provided encryption keys refused; `writ doctor` checks them.
+**Resuming** replays the events and collects results from the hosts, from any
+machine ([ADR 0025](adr/0025-event-journal-on-conditional-writes.md)).
 
-Artifacts are stored in an OCI registry, named by digest, signed, and carry a
-provenance record: which commit, which build, from a clean tree (the SLSA
-model). Targets refuse unsigned artifacts and anything not named by digest.
+**A lease has no time-to-live.** A run holds its environment's lease until it
+reaches a final state, even while no controller is connected. `writ unlock
+--run <id> --reason …` releases it early, attributed and journaled. Every lease
+carries an epoch one higher than the last in the store, presented to hosts in
+signed requests only; each host remembers the highest it has seen per
+environment and refuses older ones,
+so a stale run that wakes up cannot act. `writ freeze <env>` stops all runs in
+an environment, on the controller and on the hosts, until `writ thaw <env>`. A
+fair queue per environment arrives with the server; until then a second run
+waits or fails fast ([ADR 0026](adr/0026-leases-held-until-the-run-ends.md)).
 
-## Observation and control at every step
+### Artifacts: builders and verifiers
 
-- **Every step is a span** (OpenTelemetry), with its inputs, outputs, logs and
-  timings, followable live and replayable afterwards.
-- **Logs are redacted where they are produced**: the secret store registers
-  each value it hands out, and the log pipeline masks it, beside the redacting
-  types of ADR 0012.
-- **Breakpoints**: pause before or after any step, inspect the state, change an
-  input (which makes a new plan revision to approve), or skip or retry with a
-  recorded reason.
-- **Hooks** at every stage boundary, under the same permissions as everything
-  else.
+**Builders** are plugins that produce an artifact named by its digest, by
+building it or by fetching it: a local build, an OCI registry (artifacts pushed
+with ORAS, signatures and provenance attached through the OCI 1.1 referrers
+API), object storage by digest, GitHub Releases. Each builder declares which
+verifier its artifacts need, with what parameters.
 
-## Access, for people and for agents
+**Verifiers** run on the host, and are a fixed, audited set built into
+`writ-target`: digest, Sigstore bundle, KMS or key signature, SSH signature,
+SLSA provenance. No plugin code ever runs in the host's trust path. The trust
+root binds each builder to a verifier per environment, so production can
+require CI provenance while development accepts a developer-signed local build.
+A signature alone is never enough for production: the builder is bound to a
+repository, workflow file and protected ref, its provenance names the commit,
+keyless signatures must appear in the transparency log, and revocations
+apply.
+Sandboxed WebAssembly verifiers are on the road map
+([ADR 0023](adr/0023-builders-and-fixed-verifiers-on-the-host.md)).
 
-- **One API**, which the command line, a web interface and an MCP server for AI
-  agents are all clients of. Nothing can be done that bypasses its audit.
-- **Identity**: CI through its OIDC token, people through single sign-on,
-  agents on targets through mutual TLS. Every credential is short-lived; no
-  long-lived deploy keys.
-- **Permissions** are action, environment and resource, with conditions,
-  written as policy.
-- **AI agents are principals of their own**: by default they may read, plan,
-  and apply outside production. Production needs a person's approval of the
-  exact plan hash. Every call carries an idempotency key and a reason; agents
-  are rate-limited and can all be stopped at once.
-- **The audit log is hash-chained**, so it cannot be edited quietly.
+### Plugins
 
-## Order of work
+Drivers, builders, secret stores and notifiers are plugins: separate processes
+speaking **gRPC through `hashicorp/go-plugin`**, against the protobuf contract
+in the `sdk` module. From the first milestone the systemd driver, the first
+builders and the secret stores are real plugins, shipped inside the one `writ`
+binary, which launches itself as the plugin process (`writ plugin <name>`).
+Plugins from elsewhere are pinned by signing identity and checksum in a lock
+file, start with a cleared environment, and never receive secret values. A
+plugin that fails cannot take the controller down
+([ADR 0024](adr/0024-plugins-over-go-plugin-from-one-binary.md)).
 
-1. The first path, end to end: a Go binary, built once and signed, deployed to
-   a systemd server through the agent, with plan, approval, journal, checks and
-   redaction.
-2. The API, permissions, approvals and audit.
-3. The MCP surface for agents.
-4. More drivers and builders, each when a real target or artifact needs it.
+### Secrets
+
+**SOPS** files are the default for local use; **OpenBao** is offered by `writ
+init` when one is available, and its leased credentials shape the interface
+from the start. **Secrets are read on the host, never on the deploying
+machine**: SOPS files are encrypted to each host's own age key, and
+`writ-target` authenticates to OpenBao with the host's own identity, so no
+laptop, CI job or AI agent holds production plaintext or decryption keys. A
+secret store has two halves: a plugin on the controller that resolves
+references from metadata only, and a fixed fetcher in `writ-target` that reads
+values
+([ADR 0030](adr/0030-secret-stores-sops-and-openbao-read-on-the-host.md)). Plans
+carry secrets by reference only, pinned to a version. Each secret declares how
+its program receives it: `credential` (systemd credentials, the default),
+`file`, or `env`, which the plan marks as weaker and policy can forbid
+([ADR 0012](adr/0012-secrets-never-leave-their-type.md)).
+
+### Identity, people, CI and AI agents
+
+People sign with **Sigstore keyless through their organisation's OIDC
+provider**; CI signs with its **workload OIDC token**; each **AI agent has an
+identity of its own**, marked `kind: agent` in the trust root. By default
+agents may plan, and apply outside production; in production they may apply
+only a plan people have approved, and they may never approve, open a gate,
+thaw, unlock, decide an unknown step or propose a trust root. All of it is
+enforced on the host through signed requests. Every call that changes
+something carries a reason. SSH keys, including hardware-backed FIDO2 keys,
+are the quick-start signer; from the second milestone the deploy transport
+uses short-lived SSH certificates
+([ADR 0031](adr/0031-identity-and-ai-agent-principals.md)).
+
+### Audit
+
+Each journal event carries the hash of the one before it and the signature of
+its actor: the principal for what was asked, the host for what happened. On a
+team store the bucket keeps events under **write-once retention** (S3 Object
+Lock in compliance mode, or its equivalent), so storage itself refuses a
+rewrite. Anchoring the chain to a transparency log is on the road map. `writ
+verify` walks a run's chain and signatures from any machine. The local store
+guarantees none of this, and says so
+([ADR 0032](adr/0032-audit-chained-signed-and-write-once.md)).
+
+### Observation
+
+**The journal is the only record.** OpenTelemetry spans and logs are derived
+from journal events by an exporter, using OpenTelemetry's CI/CD semantic
+conventions, so telemetry can never contradict the proof. Runs are followed
+live through the API's event stream and replayed from the journal
+([ADR 0034](adr/0034-telemetry-derived-from-the-journal.md)).
+
+### Contracts
+
+Both public contracts, the API and the plugin protocol, are protobuf, managed
+with the **Buf CLI** pinned in `tools/`: generation, lint, and a breaking-change
+check against the last release in `make check`
+([ADR 0035](adr/0035-buf-for-protobuf-contracts.md)).
+
+## Security
+
+writ is a channel that changes production. Every management plane that became
+a weapon (NotPetya's update server, Kaseya VSA, ScreenConnect) and every signed
+supply-chain compromise (SolarWinds, 3CX, TeamPCP in 2026) is a model of how it
+would be attacked. The design answers in layers:
+
+| Threat | Answer |
+|---|---|
+| A compromised deploying machine, CI job, plugin or AI agent | It holds no production secrets (ADR 0030); the host acts only on signed requests and approved plans (ADRs 0037, 0021) |
+| A stolen deploy key or store credential | Transport and storage only; neither authorises anything on a host |
+| A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest, builder bound to repository, workflow and ref, provenance, transparency log, revocation (ADR 0023) |
+| A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0019) |
+| An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADR 0021) |
+| One phished approver | Two distinct people for production by default (ADR 0031) |
+| Replay and downgrade | Approved plans run once; nonces; rollback valid only while its release runs (ADRs 0028, 0037) |
+| A prompt-injected AI agent | Cannot approve, thaw, unlock or apply unapproved work to production, enforced on the host (ADR 0031) |
+| A malicious or buggy step | Sandboxed, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0027, 0038) |
+| History rewritten | Chained, signed events on write-once storage (ADR 0032) |
+| SSH itself | Forced command with every forwarding disabled, public keys only, minimum OpenSSH, pinned host keys (ADR 0019) |
+| Parser and display tricks | Strict decoders, canonical bytes signed, invisible characters refused (ADRs 0020, 0033) |
+
+## Milestones
+
+([ADR 0036](adr/0036-three-milestones.md))
+
+| Milestone | Holds | Proves |
+|---|---|---|
+| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals and requests signed with SSH or FIDO2 keys; trust root with Cedar, expiry, revocation and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with the digest and key verifiers, host keys, release-signed upgrades and sandboxed steps; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
+| **v0.2, team** | S3-compatible store with write-once retention and `writ doctor`; Sigstore keyless with the transparency log, and OIDC identities; short-lived SSH certificates; AI agents as principals; gates; pre-approved rollback | A team and its agents share it safely |
+| **v0.3, product seams** | The OpenTelemetry exporter; object storage and GitHub Releases builders; the API served over the network as the first `writ server` | Others can adopt it |
+
+**Beyond:** a web interface; the MCP server; single sign-on in the server; a
+fair queue per environment; a Postgres store; the outbound transport for hosts
+SSH cannot reach; Vault and cloud secret managers; drivers for containers,
+orchestrators and cloud APIs; WebAssembly verifiers; transparency-log anchoring.
+Each arrives when a real target, user or artifact needs it.

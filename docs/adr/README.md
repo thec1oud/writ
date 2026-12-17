@@ -34,6 +34,28 @@ merge as Proposed.
 | [0014](0014-branching.md) | `dev` is where work lands, `master` is what is released | Proposed |
 | [0015](0015-check-adr-numbers.md) | Refuse a colliding ADR number on push and on pull requests | Proposed |
 | [0016](0016-accept-adrs-on-approval.md) | A pull request's ADRs are accepted when someone else approves it | Proposed |
+| [0017](0017-purpose-and-headline.md) | Build writ for its author's systems first, designed to become a product, with "approve exactly, prove afterwards" as its headline | Proposed |
+| [0018](0018-controller-in-process-behind-one-api.md) | The controller is a library behind one protobuf API, run in-process now and served by `writ server` later | Proposed |
+| [0019](0019-writ-target-over-an-ssh-forced-command.md) | `writ-target` runs on each host, reached only through an SSH forced command, with no daemon | Proposed |
+| [0020](0020-the-plan-hash-covers-intent-and-preconditions.md) | The plan hash covers the plan's intent and each step's precondition, re-checked just before the step runs | Proposed |
+| [0021](0021-approvals-are-signed-attestations.md) | An approval is a signed in-toto attestation over the plan hash | Proposed |
+| [0022](0022-trust-root-rotated-by-quorum-with-cedar-policy.md) | Each host's trust root is signed and rotated by a quorum of its admins, with permissions written in Cedar | Proposed |
+| [0023](0023-builders-and-fixed-verifiers-on-the-host.md) | Builders produce artifacts by digest, and a fixed set of verifiers on the host checks them | Proposed |
+| [0024](0024-plugins-over-go-plugin-from-one-binary.md) | Plugins speak gRPC through go-plugin, and the first ones ship inside the `writ` binary | Proposed |
+| [0025](0025-event-journal-on-conditional-writes.md) | The journal is event-sourced, one immutable object per event, on stores that offer create-if-absent writes | Proposed |
+| [0026](0026-leases-held-until-the-run-ends.md) | A run holds its environment's lease until it ends, and hosts refuse older lease epochs | Proposed |
+| [0027](0027-step-model.md) | Steps are built-in kinds or declared `exec` steps; an interrupted unsafe step becomes unknown; release steps run on a named runner | Proposed |
+| [0028](0028-rollback-is-a-pre-approved-release-plan.md) | Rollback is a plan to the previous release, approved together with the deploy | Proposed |
+| [0029](0029-mid-run-control-and-gates.md) | A run can pause, retry and wait at gates; changing what it does ends it and needs a new plan | Proposed |
+| [0030](0030-secret-stores-sops-and-openbao-read-on-the-host.md) | SOPS and OpenBao are the first secret stores, chosen at `writ init`, and secrets are read on the host | Proposed |
+| [0031](0031-identity-and-ai-agent-principals.md) | People and CI sign with OIDC identities, and each AI agent has an identity of its own | Proposed |
+| [0032](0032-audit-chained-signed-and-write-once.md) | Journal events are chained, signed, and kept on write-once storage | Proposed |
+| [0033](0033-spec-is-strict-yaml-with-a-generated-schema.md) | Specs are strict YAML, validated against a JSON Schema made from the Go types | Proposed |
+| [0034](0034-telemetry-derived-from-the-journal.md) | The journal is the only record, and telemetry is derived from it | Proposed |
+| [0035](0035-buf-for-protobuf-contracts.md) | The Buf CLI, pinned with the other tools, generates, lints and guards the protobuf contracts | Proposed |
+| [0036](0036-three-milestones.md) | writ is built in three milestones: solo, team, product seams | Proposed |
+| [0037](0037-every-request-to-a-host-is-signed-by-its-actor.md) | Every request to a host is signed by the principal who makes it | Proposed |
+| [0038](0038-writ-target-runs-unprivileged-and-steps-are-sandboxed.md) | `writ-target` runs unprivileged, steps run sandboxed, and releases are read-only to the services that use them | Proposed |
 
 ## Writing one
 
