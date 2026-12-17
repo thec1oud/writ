@@ -1,0 +1,109 @@
+# Refuses an ADR whose number is already taken on the branch a pull request
+# merges into, by the same rule .githooks/pre-push applies at push time: both
+# run .githooks/lib/adr-numbers.sh (ADR 0015). adr-accept calls this workflow
+# and accepts nothing unless it passes (ADR 0016).
+name: adr-numbers
+
+on:
+  pull_request:
+    # edited covers a change of base branch, which changes what the numbers are checked against.
+    types: [opened, synchronize, reopened, edited]
+    paths:
+      - "docs/adr/**"
+      - ".githooks/**"
+      - ".github/workflows/adr-numbers.yml"
+  # After a merge: two pull requests can each pass against a base the other has not reached yet.
+  push:
+    branches: [dev, master]
+    paths:
+      - "docs/adr/**"
+      - ".githooks/**"
+      - ".github/workflows/adr-numbers.yml"
+  # From adr-accept (ADR 0016). Called this way, the github context is the caller's: a
+  # pull_request_review event, which carries the same pull_request fields as a pull_request event.
+  workflow_call:
+
+permissions:
+  contents: read
+
+# No concurrency block: in a called workflow it would be evaluated with the caller's context, and
+# could queue this check behind the very run that called it. It takes seconds.
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      # Passed through the environment, never interpolated into the script, because a branch
+      # name is chosen by whoever opened the pull request. All three are empty on a push.
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PUSHED_REF: ${{ github.ref_name }}
+    steps:
+      # Third-party actions are pinned by commit, with the tag alongside for reading.
+      # fetch-depth 0 brings every branch into refs/remotes/origin/, as it stands now; with
+      # credentials not persisted, there is no fetching anything afterwards.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check ADR numbers
+        run: |
+          set -euo pipefail
+
+          if [ -n "$HEAD_SHA" ]; then
+            # The branch this merges into, as GitHub states it, rather than inferred from the
+            # head branch's name as the hook must. A hotfix is also merged back into dev, so its
+            # number has to be free there too.
+            bases=("$BASE_REF")
+            case "$HEAD_REF" in
+              hotfix/*) [ "$BASE_REF" = dev ] || bases+=(dev) ;;
+            esac
+
+            refs=()
+            for base in "${bases[@]}"; do
+              ref="refs/remotes/origin/${base}"
+              # The script skips a base it cannot resolve, which suits a hook. Here it would
+              # be a pass that checked nothing, so it fails instead.
+              if ! git rev-parse --verify --quiet "${ref}^{commit}" >/dev/null; then
+                echo "::error::${ref} was not fetched; ADR numbers cannot be checked."
+                exit 1
+              fi
+              refs+=("$ref")
+            done
+
+            mode=(collisions "$HEAD_SHA" "${refs[@]}")
+            echo "Checking ${HEAD_REF} against: ${bases[*]}"
+          else
+            mode=(duplicates "refs/remotes/origin/${PUSHED_REF}")
+            echo "Checking ${PUSHED_REF} for numbers taken twice"
+          fi
+
+          status=0
+          findings=$(sh .githooks/lib/adr-numbers.sh "${mode[@]}") || status=$?
+
+          if [ "$status" -eq 0 ]; then
+            echo "No ADR number is taken twice."
+            exit 0
+          fi
+
+          if [ -z "$findings" ]; then
+            echo "::error::adr-numbers.sh exited ${status} without a finding."
+            exit "$status"
+          fi
+
+          while IFS= read -r finding; do
+            echo "::error title=ADR number collision::${finding}"
+          done <<<"$findings"
+
+          {
+            echo
+            echo "Renumber the ADR to the next free number, and move every reference with it:"
+            echo "its own title line, its row in docs/adr/README.md, and anything that links to"
+            echo "the old filename. Numbers are identifiers, not an ordering; the pull request"
+            echo "that merges second is the one that moves."
+          } >&2
+          exit 1

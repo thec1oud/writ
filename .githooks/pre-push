@@ -1,0 +1,145 @@
+#!/bin/sh
+#
+# pre-push — refuse direct pushes to the long-lived branches, and refuse a push
+# whose new ADR has taken a number already used on the branch it will merge
+# into (ADR 0014, ADR 0015).
+#
+# It catches the honest mistake before it leaves the machine. It is advisory:
+# `git push --no-verify` bypasses it, and it does nothing in a clone that has
+# not enabled it. The repository's branch rules on GitHub, and the
+# adr-numbers workflow, are what hold on the server.
+#
+# Enable once per clone (`make setup` does it):
+#
+#     git config core.hooksPath .githooks
+#
+# Git calls this hook with "<remote name> <remote url>" as arguments and one
+# line per ref being pushed on standard input:
+#
+#     <local ref> <local sha> <remote ref> <remote sha>
+#
+# Every git command below reads its standard input from /dev/null: this hook
+# reads the ref list from standard input, and a git command that consumed any
+# of it would make the hook silently skip refs.
+
+PROTECTED="master dev"
+
+remote_name=$1
+
+# Hooks run from the top of the work tree, but $0 is where this file actually is.
+adr_numbers="$(dirname "$0")/lib/adr-numbers.sh"
+
+# A deleted ref arrives as an all-zero local sha. Build that value rather than
+# hardcoding 40 zeros, so the hook keeps working in SHA-256 repositories.
+zero=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
+
+protected_blocked=0
+adr_blocked=0
+
+# The branch an ADR number must be unique against is the one this branch merges
+# into, not the one it was cut from: two feature branches can hold the same
+# number at the same time, and only the second to merge is wrong.
+#
+# master, and a hotfix cut from it, are checked against master. A hotfix is
+# merged back into dev afterwards, so its number has to be free there too.
+# Everything else, dev included, is checked against dev.
+adr_bases_for() {
+	case "$1" in
+		master) echo 'master' ;;
+		hotfix/*) echo 'master dev' ;;
+		*) echo 'dev' ;;
+	esac
+}
+
+# Writes one line per collision to standard output, and anything that merely
+# prevented the check from running to standard error. No output means the
+# numbering is fine.
+adr_collisions() {
+	bases=''
+	for base in $(adr_bases_for "$1"); do
+		bases="$bases refs/remotes/$remote_name/$base"
+	done
+
+	# $bases is a list of ref names, which contain no whitespace.
+	# shellcheck disable=SC2086
+	sh "$adr_numbers" collisions "$2" $bases </dev/null
+}
+
+# Best effort. A stale remote-tracking ref would miss a number somebody else
+# pushed since the last fetch, and this is one round trip to the remote about to
+# be pushed to anyway. Failing is not fatal: the check then runs against what
+# this clone already knows, which is still worth doing.
+for base_branch in master dev; do
+	git fetch --quiet "$remote_name" "$base_branch" >/dev/null 2>&1 </dev/null || true
+done
+
+# shellcheck disable=SC2034  # local_ref and remote_sha name git's protocol, which
+# passes four fields per line; only two are needed here.
+while read -r local_ref local_sha remote_ref remote_sha; do
+	# Ignore tags and anything else that is not a branch.
+	case "$remote_ref" in
+		refs/heads/*) branch=${remote_ref#refs/heads/} ;;
+		*) continue ;;
+	esac
+
+	for protected in $PROTECTED; do
+		[ "$branch" = "$protected" ] || continue
+
+		if [ "$local_sha" = "$zero" ]; then
+			echo "pre-push: refusing to delete '$branch' on the remote." >&2
+		else
+			echo "pre-push: refusing to push directly to '$branch'." >&2
+		fi
+		protected_blocked=1
+	done
+
+	# Nothing to number-check when the ref is being deleted.
+	[ "$local_sha" = "$zero" ] && continue
+
+	collisions=$(adr_collisions "$branch" "$local_sha")
+	[ -n "$collisions" ] || continue
+
+	printf '%s\n' "$collisions" | sed 's/^/pre-push: /' >&2
+	adr_blocked=1
+done
+
+if [ "$adr_blocked" -ne 0 ]; then
+	cat >&2 <<'MSG'
+
+Renumber the ADR to the next free number, and move every reference with it:
+its own title line, its row in docs/adr/README.md, and anything that links to
+the old filename.
+
+    grep -rn '<old-number>-' --include='*.md' .
+
+Numbers are identifiers, not an ordering, so take the next free one. Two
+branches open at once can both reach for the same number; the one that merges
+second is the one that has to move.
+
+MSG
+fi
+
+if [ "$protected_blocked" -ne 0 ]; then
+	cat >&2 <<'MSG'
+
+Open a pull request instead:
+
+    feature branch -> dev        branch out of dev, rebase to clean, PR into dev
+    dev            -> master     PR into master
+    hotfix branch  -> master     branch out of master, name it hotfix/@<handle>/<thing>,
+                                 PR into master, then merge master back into dev
+
+Pull requests land as merge commits; squash and rebase merging are disabled.
+
+MSG
+fi
+
+if [ "$protected_blocked" -ne 0 ] || [ "$adr_blocked" -ne 0 ]; then
+	cat >&2 <<'MSG'
+If you genuinely need this push, repeat it with --no-verify.
+
+MSG
+	exit 1
+fi
+
+exit 0

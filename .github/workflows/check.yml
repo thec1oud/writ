@@ -1,0 +1,54 @@
+# The gate for every change (ADR 0013). It runs the same make targets a
+# developer runs, with no credentials: nothing here can reach a server or write
+# to the repository.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [dev, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # govulncheck is not in the tools module, so its version is pinned here.
+      GOVULNCHECK_VERSION: v1.10.0
+    steps:
+      # Third-party actions are pinned by commit, with the tag alongside for reading.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # The only module with dependencies so far. Add the others' go.sum
+          # here when they have one.
+          cache-dependency-path: tools/go.sum
+
+      # The pinned golangci-lint takes about a minute to build; reuse it until
+      # its pin changes.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('tools/go.sum', 'tools/shellcheck.sha256', 'Makefile') }}
+
+      - name: Prepare the tools
+        run: make deps tools
+
+      - name: make check
+        run: make check
+
+      - name: make vuln
+        run: |
+          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+          make vuln
