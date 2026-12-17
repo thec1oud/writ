@@ -74,10 +74,10 @@ needs itself; the integration suite tests only the contracts between components
   bullets each pairing a change with its reason, one line saying what was run to
   verify it, and notes only when a reviewer must know something. The reasoning
   belongs in commit messages and ADRs.
-- **ADRs are accepted by someone else's approval.** When a contributor with
-  write access approves a pull request, a workflow marks the ADRs it adds as
-  Accepted; label the pull request `keep-proposed` to hold them open
-  ([ADR 0016](docs/adr/0016-accept-adrs-on-approval.md)).
+- **ADRs are accepted by their author** in the pull request that brings them,
+  as the last change before merging, and each names its deciders. A reviewer
+  who agrees with the decision is added as a decider
+  ([ADR 0016](docs/adr/0016-author-accepts-and-deciders-are-recorded.md)).
 - `.githooks/pre-push` refuses direct pushes to `dev` and `master`, and a new
   ADR whose number is already taken on the branch it merges into
   ([ADR 0015](docs/adr/0015-check-adr-numbers.md)). `make setup` enables it.

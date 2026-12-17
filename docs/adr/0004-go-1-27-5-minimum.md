@@ -1,6 +1,7 @@
 # ADR 0004 — Require Go 1.27.5, and let the minimum carry security fixes
 
 - **Status:** Proposed
+- **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 
 ## Context
@@ -40,6 +41,12 @@ together. That is an ordinary `fix:` commit, not a new ADR.
 
 - **`go 1.27`, the minor version only.** Rejected: it admits patch releases
   with known vulnerabilities.
+- **`go 1.27.0` with a `toolchain go1.27.5` line**, and the lowest workable
+  minimum in `sdk`, so that plugin authors are not raised to a patch release.
+  Rejected: the minimum is there for vulnerability reasons. A `toolchain` line
+  is ignored by every module that depends on writ's, so a plugin, or anything
+  that builds `sdk` as a dependency, could still be built with a release that
+  has a known standard-library vulnerability. The minimum holds for everyone.
 - **A lower minimum for wider compatibility.** Rejected: there are no users on
   older releases to keep, and it would forgo fixes in the libraries writ relies
   on most.

@@ -1,6 +1,7 @@
 # ADR 0005 — Make as the build system, one Makefile at the root
 
 - **Status:** Proposed
+- **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 
 ## Context

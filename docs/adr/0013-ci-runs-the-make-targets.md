@@ -1,6 +1,7 @@
 # ADR 0013 — CI runs the make targets, with pinned actions and no credentials
 
 - **Status:** Proposed
+- **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 
 ## Context
@@ -24,7 +25,7 @@ every push to `dev` and `master`.** It runs exactly what a developer runs:
 - **One run per ref at a time**; a newer push cancels the older run.
 - Every job has a time limit.
 - A workflow that needs to write declares exactly the permission it needs, in
-  the one job that needs it: `adr-accept` (ADR 0016) is the only one.
+  the one job that needs it. None does today.
 
 ## Consequences
 

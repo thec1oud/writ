@@ -1,6 +1,7 @@
 # ADR 0008 — `make setup` is hermetic and never uses sudo
 
 - **Status:** Proposed
+- **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 
 ## Context

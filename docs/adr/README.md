@@ -9,12 +9,10 @@ They exist so that a decision is not re-argued every time someone new finds it
 surprising, and so that "why is it like this?" has an answer that outlives
 whoever decided.
 
-An ADR is written as **Proposed** and becomes **Accepted** when someone other
-than its author approves the pull request that brings it: a workflow makes the
-change and pushes it to the pull request's branch, unless the pull request is
-labelled `keep-proposed` ([ADR 0016](0016-accept-adrs-on-approval.md)). Nobody
-can approve their own pull request, so while writ has one contributor its ADRs
-merge as Proposed.
+An ADR is written as **Proposed**. Its author sets it to **Accepted** in the
+pull request that brings it, as the last change before merging, and its
+`Deciders` line names everyone who agreed to it
+([ADR 0016](0016-author-accepts-and-deciders-are-recorded.md)).
 
 | # | Decision | Status |
 |---|---|---|
@@ -33,7 +31,7 @@ merge as Proposed.
 | [0013](0013-ci-runs-the-make-targets.md) | CI runs the make targets, with pinned actions and no credentials | Proposed |
 | [0014](0014-branching.md) | `dev` is where work lands, `master` is what is released | Proposed |
 | [0015](0015-check-adr-numbers.md) | Refuse a colliding ADR number on push and on pull requests | Proposed |
-| [0016](0016-accept-adrs-on-approval.md) | A pull request's ADRs are accepted when someone else approves it | Proposed |
+| [0016](0016-author-accepts-and-deciders-are-recorded.md) | An ADR is accepted by its author in the pull request that brings it, and its deciders are recorded | Proposed |
 | [0017](0017-purpose-and-headline.md) | Build writ for its author's systems first, designed to become a product, with "approve exactly, prove afterwards" as its headline | Proposed |
 | [0018](0018-controller-in-process-behind-one-api.md) | The controller is a library behind one protobuf API, run in-process now and served by `writ server` later | Proposed |
 | [0019](0019-writ-target-over-an-ssh-forced-command.md) | `writ-target` runs on each host, reached only through an SSH forced command, with no daemon | Proposed |
@@ -64,7 +62,7 @@ in. Numbers are identifiers, not an ordering to keep tidy: if two land at once,
 the one that merges second takes the next free number (ADR 0015).
 
 **An accepted ADR is a historical record and is not edited afterwards**, apart
-from its status. If a decision changes, write a new ADR that supersedes it, and
+from its status and from deciders appended to it. If a decision changes, write a new ADR that supersedes it, and
 set the old one to `Superseded by NNNN`. Correcting a typo is fine; rewriting
 the reasoning to match what was done later is not. The point is to show what
 was known at the time.

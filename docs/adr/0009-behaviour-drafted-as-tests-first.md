@@ -1,6 +1,7 @@
 # ADR 0009 — Behaviour is drafted as tests before the code that implements it
 
 - **Status:** Proposed
+- **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 
 ## Context

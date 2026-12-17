@@ -1,7 +1,8 @@
 # ADR 0003 — Three Go modules in one workspace: writ, sdk and tools
 
 - **Status:** Proposed
-- **Date:** 2026-12-17
+- **Deciders:** @dullkingsman
+- **Date:** 2026-12-18
 
 ## Context
 
@@ -28,12 +29,19 @@ of anything that ships (ADR 0007).
 
 | Module | Path | Holds | Versioned as |
 |---|---|---|---|
-| `github.com/thec1oud/writ` | `.` | the command, the controller, the agent, and everything shared between them | `vX.Y.Z` |
-| `github.com/thec1oud/writ/sdk` | `sdk/` | the contract steps, drivers and plugins are written against | `sdk/vX.Y.Z` |
+| `github.com/thec1oud/writ` | `.` | the command, the controller, its API, `writ-target`, the built-in plugins, and everything shared between them | `vX.Y.Z` |
+| `github.com/thec1oud/writ/sdk` | `sdk/` | the plugin contract: its protobuf definitions, the code generated from them, and the go-plugin glue (ADR 0024) | `sdk/vX.Y.Z` |
 | `github.com/thec1oud/writ/tools` | `tools/` | `tool` directives pinning the development tools; no source | never released |
 
-- **`sdk` keeps to the standard library** wherever it can. Every dependency it
-  takes is one every plugin author inherits.
+- **`sdk` depends on the standard library and the plugin protocol's runtime
+  only**: `hashicorp/go-plugin`, gRPC and protobuf (ADR 0024). Every
+  dependency it takes is one every plugin author inherits, and a plugin needs
+  those three to speak the protocol at all. Anything else needs a new ADR.
+- **`sdk` stays at `v0.x` until its first stable release**, with no
+  compatibility promise before `v1.0.0`. `buf breaking` reports every break
+  against the last `sdk` release either way; before `v1.0.0` a break is
+  allowed when its pull request says so, and from `v1.0.0` it never is
+  (ADR 0035).
 - **Nothing else becomes a module** without a new ADR naming who imports it
   from outside the repository and why its version must move on its own.
 - Components inside the root module are packages, with `internal/` used for
@@ -55,12 +63,16 @@ of anything that ships (ADR 0007).
 ## Alternatives considered
 
 - **One module for everything.** The simplest repository, but a plugin would
-  import the whole of writ, inherit the controller's and agent's dependencies,
+  import the whole of writ, inherit the controller's and `writ-target`'s dependencies,
   and be tied to writ's version. Rejected for the plugin authors' sake.
-- **A module per component** (command, controller, agent, each driver).
+- **A module per component** (command, controller, `writ-target`, each driver).
   Rejected: it multiplies tidy, tags and `go.sum` files, and gives up the
   compiler's `internal/` boundaries between components, to version things that
   nothing outside imports.
+- **`sdk` limited to the standard library.** Rejected once the plugin
+  protocol was chosen: go-plugin over gRPC (ADR 0024) needs its runtime in the
+  contract module, and a standard-library-only protocol (JSON-RPC over stdio)
+  lost for want of a schema language, version negotiation and lifecycle.
 - **The tool pins in the root `go.mod`.** Rejected: the linter's dependency
   tree would enter the module that ships, inflating its dependency review and
   risking a collision with a real dependency.

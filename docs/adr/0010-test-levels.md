@@ -1,12 +1,13 @@
 # ADR 0010 — Test levels: unit tests own their dependencies, an integration suite tests the contracts
 
 - **Status:** Proposed
+- **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 
 ## Context
 
 writ will be a set of components that talk to each other and to the outside:
-the command, the controller and its journal, the agent on a target, drivers,
+the command, the controller and its journal, `writ-target` on a host, drivers,
 signing and verification. Two kinds of failure matter. One component gets an
 edge case wrong. Or two components each pass their own tests against their own
 idea of the other and disagree.

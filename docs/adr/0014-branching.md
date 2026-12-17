@@ -1,6 +1,7 @@
 # ADR 0014 — `dev` is where work lands, `master` is what is released
 
 - **Status:** Proposed
+- **Deciders:** @dullkingsman
 - **Date:** 2026-12-17
 
 ## Context

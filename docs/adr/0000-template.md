@@ -1,6 +1,7 @@
 # ADR NNNN — Title in the imperative
 
 - **Status:** Proposed
+- **Deciders:** @handle, …
 - **Date:** YYYY-MM-DD
 
 ## Context
