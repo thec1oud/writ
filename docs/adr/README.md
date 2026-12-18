@@ -54,6 +54,10 @@ pull request that brings it, as the last change before merging, and its
 | [0036](0036-three-milestones.md) | writ is built in three milestones: solo, team, product seams | Accepted |
 | [0037](0037-every-request-to-a-host-is-signed-by-its-actor.md) | Every request to a host is signed by the principal who makes it | Accepted |
 | [0038](0038-writ-target-runs-unprivileged-and-steps-are-sandboxed.md) | `writ-target` runs unprivileged, steps run sandboxed, and releases are read-only to the services that use them | Accepted |
+| [0039](0039-environments-carry-a-required-tier.md) | Every environment carries a required tier in the trust root, and approval defaults follow the tier | Proposed |
+| [0040](0040-a-signatures-time-comes-from-an-observer.md) | A signature's time comes from an observer, never from its signer | Proposed |
+| [0041](0041-builders-and-fixed-verifiers-provenance-for-production.md) | Builders produce artifacts by digest; fixed verifiers on the host check them, and production requires Sigstore-signed provenance | Proposed |
+| [0042](0042-three-milestones-with-provenance-in-the-first.md) | writ is built in three milestones, and the first verifies provenance for production | Proposed |
 | [0043](0043-pinned-tools-are-named-by-a-hash-of-their-pin.md) | Each pinned tool is installed under a name that carries a hash of its pin | Accepted |
 
 ## Writing one

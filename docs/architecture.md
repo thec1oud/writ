@@ -38,6 +38,7 @@ change as writ moves towards a full product.
 | **`writ-target`** | The binary on each host that verifies and runs steps |
 | **agent** | Always an **AI agent**, a principal. The program on a host is `writ-target`, never "the agent" |
 | **trust root** | The signed policy on each host that says whom to trust |
+| **tier** | What an environment is for: `production`, `staging`, `testing`, `development` (shared), `local` (one developer's own) or `other`, set only in the trust root |
 
 ## The failures it is designed against
 
@@ -213,17 +214,21 @@ its trust root ([ADR 0021](adr/0021-approvals-are-signed-attestations.md)).
 itself from the plan's bytes, never signs a hash it was given, and renders the
 plan from those bytes with control and invisible characters escaped, as a
 difference from what is running, with every `exec` command verbatim and every
-artifact's provenance. By default production needs **two distinct people, not
-the plan's author**; a trust root may lower that to one with an explicit,
-signed `solo: true` that every plan shows
-([ADR 0031](adr/0031-identity-and-ai-agent-principals.md)).
+artifact's provenance, and each environment's tier. By default production
+needs **two distinct people, not the plan's author**; a trust root may lower
+that to one, who may be the author, with an explicit, signed `solo: true` that
+every plan shows. Every other tier needs one approval by a person allowed to
+approve there, the author included; policy may require more, never fewer
+([ADR 0031](adr/0031-identity-and-ai-agent-principals.md),
+[ADR 0039](adr/0039-environments-carry-a-required-tier.md)).
 
 ### The trust root and policy
 
 Each host holds a **trust root**: a versioned document with a fixed typed
 schema (policy admins and their threshold, signers, identities and their kinds,
-hosts with their keys, the `writ-release` identity, builders and the verifier
-each is bound to per environment, revocations) and a set of
+environments with their required tier, hosts with their keys, the
+`writ-release` identity, the Sigstore trusted roots it accepts, builders and
+the verifier each is bound to per environment, revocations) and a set of
 **Cedar** policies for who may do what. `writ init-target` installs the first
 version. Each later version must be signed by a threshold of the *current*
 version's admins, and a host refuses a version lower than the one it holds:
@@ -232,7 +237,14 @@ the root rotation of The Update Framework
 
 A deploy can therefore never change whom a host trusts. Each version expires,
 so a stale root cannot be kept in force by withholding its successor, and
-signers can be revoked outright or from the time they were compromised.
+signers can be revoked outright or from the time they were compromised. That
+time is judged by an observer, never by the signer: a host accepts a signature
+by a key revoked from T only if it recorded that signature itself before T
+([ADR 0040](adr/0040-a-signatures-time-comes-from-an-observer.md)).
+
+**Tiers** say what each environment is for, and are never inferred from its
+name; policy is written against them, so "production" means the same on every
+host ([ADR 0039](adr/0039-environments-carry-a-required-tier.md)).
 
 ### Steps
 
@@ -323,14 +335,22 @@ verifier its artifacts need, with what parameters.
 **Verifiers** run on the host, and are a fixed, audited set built into
 `writ-target`: digest, Sigstore bundle, KMS or key signature, SSH signature,
 SLSA provenance. No plugin code ever runs in the host's trust path. The trust
-root binds each builder to a verifier per environment, so production can
-require CI provenance while development accepts a developer-signed local build.
-A signature alone is never enough for production: the builder is bound to a
-repository, workflow file and protected ref, its provenance names the commit,
-keyless signatures must appear in the transparency log, and revocations
-apply.
-Sandboxed WebAssembly verifiers are on the road map
-([ADR 0023](adr/0023-builders-and-fixed-verifiers-on-the-host.md)).
+root binds each builder to a verifier per environment, so `local` and
+`development` can accept a developer-signed local build while production
+requires CI provenance.
+
+A signature alone is never enough for production. In every `production`
+environment a builder's binding must require a **Sigstore bundle** whose
+certificate was issued to the named OIDC issuer, repository (by its immutable
+identifier as well as its name), workflow file and protected ref, on a hosted
+runner; **SLSA v1 provenance** in it whose subject is the artifact's digest and
+which names the commit; an **observer timestamp**, from the instance's
+transparency log where it keeps one, or its timestamp authority where it does
+not (GitHub's instance for private repositories keeps no log); and the trust
+root's revocations. A trust root that binds a production builder any other way
+is refused. Verification is offline, against the Sigstore trusted roots the
+trust root pins. Sandboxed WebAssembly verifiers are on the road map
+([ADR 0041](adr/0041-builders-and-fixed-verifiers-provenance-for-production.md)).
 
 ### Plugins
 
@@ -412,10 +432,11 @@ would be attacked. The design answers in layers:
 |---|---|
 | A compromised deploying machine, CI job, plugin or AI agent | It holds no production secrets (ADR 0030); the host acts only on signed requests and approved plans (ADRs 0037, 0021) |
 | A stolen deploy key or store credential | Transport and storage only; neither authorises anything on a host |
-| A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest, builder bound to repository, workflow and ref, provenance, transparency log, revocation (ADR 0023) |
+| A stolen signing key used with a backdated time | Signature times come from an observer, never the signer (ADR 0040) |
+| A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest; in production, Sigstore-signed provenance from a builder bound to repository, workflow, ref and hosted runner, with an observer timestamp; revocation (ADR 0041) |
 | A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0019) |
 | An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADR 0021) |
-| One phished approver | Two distinct people for production by default (ADR 0031) |
+| One phished approver | Two distinct people for production by default, production marked by a required tier in the trust root (ADRs 0031, 0039) |
 | Replay and downgrade | Approved plans run once; nonces; rollback valid only while its release runs (ADRs 0028, 0037) |
 | A prompt-injected AI agent | Cannot approve, thaw, unlock or apply unapproved work to production, enforced on the host (ADR 0031) |
 | A malicious or buggy step | Sandboxed, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0027, 0038) |
@@ -425,12 +446,12 @@ would be attacked. The design answers in layers:
 
 ## Milestones
 
-([ADR 0036](adr/0036-three-milestones.md))
+([ADR 0042](adr/0042-three-milestones-with-provenance-in-the-first.md))
 
 | Milestone | Holds | Proves |
 |---|---|---|
-| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals and requests signed with SSH or FIDO2 keys; trust root with Cedar, expiry, revocation and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with the digest and key verifiers, host keys, release-signed upgrades and sandboxed steps; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
-| **v0.2, team** | S3-compatible store with write-once retention and `writ doctor`; Sigstore keyless with the transparency log, and OIDC identities; short-lived SSH certificates; AI agents as principals; gates; pre-approved rollback | A team and its agents share it safely |
+| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals and requests signed with SSH or FIDO2 keys; trust root with Cedar, expiry, revocation judged by observer time, environment tiers, and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with host keys, release-signed upgrades, sandboxed steps, and the digest, key, Sigstore bundle and SLSA provenance verifiers, offline; writ's own release workflow with provenance; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
+| **v0.2, team** | S3-compatible store with write-once retention and `writ doctor`; Sigstore keyless signing of approvals and requests by people and CI, and OIDC identities; short-lived SSH certificates; AI agents as principals; gates; pre-approved rollback | A team and its agents share it safely |
 | **v0.3, product seams** | The OpenTelemetry exporter; object storage and GitHub Releases builders; the API served over the network as the first `writ server` | Others can adopt it |
 
 **Beyond:** a web interface; the MCP server; single sign-on in the server; a
