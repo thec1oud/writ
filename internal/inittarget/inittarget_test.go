@@ -10,7 +10,10 @@ func TestPreflight(t *testing.T) {
 		//   runs an OpenSSH older than writ's minimum,
 		//   does not keep its clock synchronised,
 		//   has no systemd,
-		//   offers a writ-target binary whose release signature does not verify,
+		//   offers a writ-target binary whose Sigstore bundle does not verify
+		//   against the pinned trusted root,
+		//   offers a writ-target binary whose provenance names a workflow other
+		//   than writ's release workflow at a release tag,
 		//   offers a writ-target binary with no provenance
 
 		// WHEN init-target runs on foo

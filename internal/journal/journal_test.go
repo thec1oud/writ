@@ -114,6 +114,21 @@ func TestVerifying(t *testing.T) {
 		// THEN it fails, naming event 2 and bar
 	})
 
+	t.Run("an event signed by a key revoked from a time is judged by the host record that observed it", func(t *testing.T) {
+		t.Skip("drafted: judges a from-time revocation by the observing host record")
+
+		// GIVEN a trust root revoking the key foo from the time bar
+		// AND a run with three events signed by foo, one case each:
+		//   observed by a host-signed record made before bar (valid),
+		//   observed by a host-signed record made after bar,
+		//   stating a time before bar, with no host record observing it
+
+		// WHEN the run is verified
+
+		// THEN only the first is reported valid
+		// AND the third is reported unverifiable, never valid
+	})
+
 	t.Run("verifying a run on the local store says the store is not write-once", func(t *testing.T) {
 		t.Skip("drafted: says a local store's run is not on write-once storage")
 

@@ -45,6 +45,122 @@ func TestKeySignatures(t *testing.T) {
 	})
 }
 
+func TestSigstoreBundles(t *testing.T) {
+	t.Run("a bundle is accepted only when its certificate names every identity the binding requires", func(t *testing.T) {
+		t.Skip("drafted: accepts a bundle only with every identity the binding requires")
+
+		// GIVEN builder foo bound to the OIDC issuer bar, the repository baz with
+		// its immutable identifier, the workflow file qux and the protected ref quux
+		// sigstore := testkit.VirtualSigstore(t)
+		// AND a bundle for an artifact whose certificate names, one case each:
+		//   all of them (accepted),
+		//   another issuer,
+		//   the repository name baz with another identifier,
+		//   another workflow file in baz,
+		//   the workflow qux at another ref,
+		//   a self-hosted runner, where the binding does not allow one
+
+		// WHEN the bundle is verified
+		// err := verify.Bundle(ctx, bundle, binding, root)
+
+		// THEN only the first is accepted
+		// AND each refusal names the field that did not match
+	})
+
+	t.Run("a bundle from an instance the trust root does not pin is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a bundle from an unpinned Sigstore instance")
+
+		// GIVEN a trust root pinning the trusted root of instance foo
+		// AND a valid bundle issued by instance bar
+
+		// WHEN the bundle is verified
+
+		// THEN it is refused, naming the certificate's issuer
+	})
+
+	t.Run("a bundle needs the observer timestamp its binding requires", func(t *testing.T) {
+		t.Skip("drafted: requires the observer timestamp the binding names")
+
+		// GIVEN, one case each:
+		//   a binding requiring transparency-log inclusion, and a bundle without it,
+		//   a binding requiring a timestamp authority's timestamp, and a bundle without it,
+		//   a bundle whose only time is one the signer states
+
+		// WHEN the bundle is verified
+
+		// THEN it is refused, naming the missing evidence
+	})
+
+	t.Run("a certificate must have been valid at the observed time", func(t *testing.T) {
+		t.Skip("drafted: checks certificate validity at the observed time")
+
+		// GIVEN a bundle whose certificate was valid from foo to bar
+		// AND an observer timestamp, one case each:
+		//   between foo and bar (accepted),
+		//   after bar
+
+		// WHEN the bundle is verified
+
+		// THEN it is accepted only when the observed time lies between foo and bar
+	})
+
+	t.Run("verifying a bundle makes no network call", func(t *testing.T) {
+		t.Skip("drafted: verifies a bundle with no network call")
+
+		// GIVEN a host whose network is closed to everything
+		// AND a valid bundle with its evidence
+
+		// WHEN the bundle is verified
+
+		// THEN it is accepted
+		// AND no connection was attempted
+	})
+}
+
+func TestProvenance(t *testing.T) {
+	t.Run("provenance is accepted only when it describes the artifact and the bound build", func(t *testing.T) {
+		t.Skip("drafted: accepts provenance only for the artifact and the bound build")
+
+		// GIVEN builder foo bound to the workflow bar at the ref baz
+		// AND an artifact qux
+		// AND a signed SLSA v1 provenance statement whose, one case each:
+		//   fields all match (accepted),
+		//   predicate type is not SLSA provenance v1,
+		//   subject digest is not qux's,
+		//   build type is not the bound one,
+		//   workflow or ref in its external parameters differs from bar or baz,
+		//   source commit is missing
+
+		// WHEN qux's provenance is verified
+		// err := verify.Provenance(ctx, artifact, statement, binding)
+
+		// THEN only the first is accepted
+		// AND each refusal names the field that did not match
+	})
+
+	t.Run("the builder's identity comes from the signing certificate, not the statement", func(t *testing.T) {
+		t.Skip("drafted: takes the builder's identity from the signature, not the statement")
+
+		// GIVEN builder foo bound to the workflow bar
+		// AND provenance claiming bar as its builder, signed by a certificate issued to the workflow baz
+
+		// WHEN it is verified
+
+		// THEN it is refused, naming baz
+	})
+
+	t.Run("verified provenance reports the commit and workflow for the approver to see", func(t *testing.T) {
+		t.Skip("drafted: reports the verified commit and workflow")
+
+		// GIVEN provenance for artifact foo from repository bar, workflow baz,
+		// ref qux and commit quux
+
+		// WHEN it is verified
+
+		// THEN the result names bar, baz, qux and quux
+	})
+}
+
 func TestBinding(t *testing.T) {
 	t.Run("the verifier used is the one the trust root binds, whatever the plan says", func(t *testing.T) {
 		t.Skip("drafted: uses the trust root's verifier, never the plan's")
@@ -55,6 +171,17 @@ func TestBinding(t *testing.T) {
 		// WHEN the artifact is verified for bar
 
 		// THEN the key verifier with baz is used
+	})
+
+	t.Run("a production environment never accepts an artifact on a signature or digest alone", func(t *testing.T) {
+		t.Skip("drafted: never accepts a signature or digest alone in production")
+
+		// GIVEN an environment foo of tier production
+		// AND an artifact bar signed with a key the trust root names, without provenance
+
+		// WHEN bar is verified for foo
+
+		// THEN it is refused, naming the missing provenance
 	})
 
 	t.Run("an artifact from a builder with no binding in the environment is refused", func(t *testing.T) {

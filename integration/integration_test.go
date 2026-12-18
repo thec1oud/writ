@@ -31,6 +31,20 @@ func TestDeploying(t *testing.T) {
 		// AND nothing ran on bar
 	})
 
+	t.Run("a production host refuses an artifact without the provenance its binding requires", func(t *testing.T) {
+		t.Skip("drafted: a production host refuses an artifact without required provenance")
+
+		// GIVEN a host foo in an environment of tier production
+		// AND builder bar bound there to provenance from the workflow baz
+		// AND an approved plan installing an artifact pushed by the OCI builder,
+		// signed with a key and carrying no provenance
+
+		// WHEN the plan is applied
+
+		// THEN foo refuses the artifact, naming the missing provenance
+		// AND nothing is installed on foo
+	})
+
 	t.Run("a stale run is refused by the host after a newer lease", func(t *testing.T) {
 		t.Skip("drafted: the host refuses a stale run after a newer lease")
 

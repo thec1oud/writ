@@ -232,14 +232,25 @@ func TestRendering(t *testing.T) {
 		// AND it shows qux as access foo needs beyond the sandbox
 	})
 
-	t.Run("every artifact is shown with its digest and its provenance", func(t *testing.T) {
-		t.Skip("drafted: shows every artifact's digest and provenance")
+	t.Run("the environment is shown with its tier", func(t *testing.T) {
+		t.Skip("drafted: shows the environment's tier")
 
-		// GIVEN a plan installing artifact foo built from repository bar at commit baz
+		// GIVEN a plan for environment foo, whose tier in the trust root is production
 
 		// WHEN the plan is rendered
 
-		// THEN it shows foo's digest, bar and baz
+		// THEN it shows foo and the tier production together
+	})
+
+	t.Run("every artifact is shown with its digest and its provenance", func(t *testing.T) {
+		t.Skip("drafted: shows every artifact's digest and provenance")
+
+		// GIVEN a plan installing artifact foo built from repository bar at commit baz,
+		// by the workflow qux at the ref quux, as its verified provenance states
+
+		// WHEN the plan is rendered
+
+		// THEN it shows foo's digest, bar, baz, qux and quux
 	})
 
 	t.Run("weaker choices are marked where an approver sees them", func(t *testing.T) {

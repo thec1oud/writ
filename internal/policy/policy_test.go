@@ -34,7 +34,7 @@ func TestApprovalsNeeded(t *testing.T) {
 	t.Run("production needs approvals from two distinct people, neither the plan's author", func(t *testing.T) {
 		t.Skip("drafted: production needs two distinct people, neither the author")
 
-		// GIVEN an environment foo that the trust root treats as production
+		// GIVEN an environment foo of tier production
 		// AND a plan written by bar
 		// AND approvals, one case each:
 		//   baz alone,
@@ -51,13 +51,50 @@ func TestApprovalsNeeded(t *testing.T) {
 	t.Run("solo: true lets one person approve production, the author included", func(t *testing.T) {
 		t.Skip("drafted: solo lets one person, the author included, approve production")
 
-		// GIVEN a production environment foo whose trust root sets solo: true
+		// GIVEN an environment foo of tier production, whose trust root sets solo: true
 		// AND a plan written and approved by bar alone
 
 		// WHEN the plan's approvals are counted for foo
 
 		// THEN they are enough
 		// AND the decision reports that solo: true was applied
+	})
+
+	t.Run("outside production one approval suffices, and it may be the author's", func(t *testing.T) {
+		t.Skip("drafted: needs one approval outside production, the author's included")
+
+		// GIVEN an environment foo of each tier, one case each:
+		//   staging, testing, development, local, other
+		// AND a plan for foo written and approved by bar alone
+		// AND bar may approve in foo
+
+		// WHEN the plan's approvals are counted for foo
+
+		// THEN they are enough
+	})
+
+	t.Run("a plan with no approval is refused in every tier", func(t *testing.T) {
+		t.Skip("drafted: refuses a plan with no approval in every tier")
+
+		// GIVEN an environment foo of each tier, one case each
+		// AND a plan bar for foo with no approval
+		// AND, for the case, a policy written to require zero approvals in foo
+
+		// WHEN bar's approvals are counted for foo
+
+		// THEN it is refused, naming one approval as the least any tier needs
+	})
+
+	t.Run("a policy written against a tier covers every environment of that tier", func(t *testing.T) {
+		t.Skip("drafted: applies a tier's policy to every environment of the tier")
+
+		// GIVEN a policy requiring hardware-backed approvals in tier production
+		// AND environments foo and bar of tier production, bar added in a later trust root
+		// AND a plan for bar approved with software keys only
+
+		// WHEN the approvals are counted for bar
+
+		// THEN they are refused, naming the rule
 	})
 
 	t.Run("a policy can require more approvals, or forbid the plan, when it holds exec steps", func(t *testing.T) {

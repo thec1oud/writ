@@ -11,12 +11,32 @@ func TestLoading(t *testing.T) {
 		//   a threshold of zero,
 		//   a threshold higher than the number of admins,
 		//   an identity whose kind is not person, ci or agent,
-		//   no expiry
+		//   no expiry,
+		//   an environment with no tier,
+		//   an environment whose tier is not production, staging, testing,
+		//   development, local or other,
+		//   a production environment binding a builder to a key or digest verifier alone,
+		//   a binding naming a Sigstore trusted root the document does not pin
 
 		// WHEN foo is loaded
 		// _, err := trustroot.Load(document)
 
 		// THEN it is refused, naming the reason
+	})
+}
+
+func TestTiers(t *testing.T) {
+	t.Run("an environment's tier is the one the trust root states, never one inferred from its name", func(t *testing.T) {
+		t.Skip("drafted: takes an environment's tier from the trust root, never its name")
+
+		// GIVEN a trust root naming, one case each:
+		//   an environment called production with the tier development,
+		//   an environment called foo with the tier production
+
+		// WHEN each environment's tier is looked up
+		// tier := root.Tier("production")
+
+		// THEN it is the tier the trust root states
 	})
 }
 
