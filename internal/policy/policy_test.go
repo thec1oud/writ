@@ -1,0 +1,98 @@
+package policy_test
+
+import "testing"
+
+func TestAuthorising(t *testing.T) {
+	t.Run("an action no policy permits is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses an action no policy permits")
+
+		// GIVEN a trust root with no policy permitting principal foo anything
+		// AND each action, one case each:
+		//   plan, approve, apply, resume, retry, skip, decide an unknown step,
+		//   open a gate, roll back, unlock, freeze, thaw, propose a trust root
+
+		// WHEN foo asks for the action in environment bar
+		// decision := policy.Authorise(root, request)
+
+		// THEN it is refused, naming the action and the environment
+	})
+
+	t.Run("a permitted action is allowed for its principal, environment and resource only", func(t *testing.T) {
+		t.Skip("drafted: allows a permitted action only where it is permitted")
+
+		// GIVEN a policy permitting foo to apply in environment bar
+
+		// WHEN foo asks to apply in bar
+		// AND foo asks to apply in baz
+		// AND qux asks to apply in bar
+
+		// THEN only the first is allowed
+	})
+}
+
+func TestApprovalsNeeded(t *testing.T) {
+	t.Run("production needs approvals from two distinct people, neither the plan's author", func(t *testing.T) {
+		t.Skip("drafted: production needs two distinct people, neither the author")
+
+		// GIVEN an environment foo that the trust root treats as production
+		// AND a plan written by bar
+		// AND approvals, one case each:
+		//   baz alone,
+		//   baz and bar,
+		//   baz twice, with two keys of one identity,
+		//   baz and qux
+
+		// WHEN the plan's approvals are counted for foo
+
+		// THEN only baz and qux are enough
+		// AND each refusal names how many distinct approvals are still needed
+	})
+
+	t.Run("solo: true lets one person approve production, the author included", func(t *testing.T) {
+		t.Skip("drafted: solo lets one person, the author included, approve production")
+
+		// GIVEN a production environment foo whose trust root sets solo: true
+		// AND a plan written and approved by bar alone
+
+		// WHEN the plan's approvals are counted for foo
+
+		// THEN they are enough
+		// AND the decision reports that solo: true was applied
+	})
+
+	t.Run("a policy can require more approvals, or forbid the plan, when it holds exec steps", func(t *testing.T) {
+		t.Skip("drafted: applies policy on exec steps")
+
+		// GIVEN, one case each:
+		//   a policy forbidding exec steps in environment foo,
+		//   a policy requiring three approvals for exec steps in foo
+		// AND a plan for foo holding exec step bar, with two approvals
+
+		// WHEN the plan is checked
+
+		// THEN it is refused, naming bar and the rule
+	})
+
+	t.Run("a policy can forbid env-mode secrets in an environment", func(t *testing.T) {
+		t.Skip("drafted: refuses an env-mode secret where policy forbids it")
+
+		// GIVEN a policy forbidding env-mode secrets in environment foo
+		// AND a plan for foo delivering secret bar in env mode
+
+		// WHEN the plan is checked
+
+		// THEN it is refused, naming bar and the mode
+	})
+
+	t.Run("a policy can require approvals from hardware-backed keys", func(t *testing.T) {
+		t.Skip("drafted: counts only hardware-backed approvals where policy requires them")
+
+		// GIVEN a policy requiring hardware-backed approvals in environment foo
+		// AND approvals of a plan for foo by bar, with a software key,
+		// and by baz, with a hardware-backed key
+
+		// WHEN the approvals are counted
+
+		// THEN only baz's counts
+	})
+}
