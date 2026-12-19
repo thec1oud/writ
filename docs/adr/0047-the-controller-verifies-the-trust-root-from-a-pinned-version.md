@@ -1,6 +1,6 @@
 # ADR 0047 — The controller keeps the trust root's versions in the store and verifies them from a version pinned at `writ init`
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 

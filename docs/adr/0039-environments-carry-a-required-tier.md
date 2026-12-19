@@ -1,6 +1,6 @@
 # ADR 0039 — Every environment carries a required tier in the trust root, and approval defaults follow the tier
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

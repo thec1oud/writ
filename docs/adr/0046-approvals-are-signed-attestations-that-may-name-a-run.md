@@ -1,6 +1,6 @@
 # ADR 0046 — Approvals and authorship are signed in-toto attestations over the plan hash, and an approval may name the run it allows
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 - **Supersedes:** [ADR 0021](0021-approvals-are-signed-attestations.md)

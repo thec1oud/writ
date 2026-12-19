@@ -1,6 +1,6 @@
 # ADR 0042 — writ is built in three milestones, and the first verifies provenance for production
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 - **Supersedes:** [ADR 0036](0036-three-milestones.md)

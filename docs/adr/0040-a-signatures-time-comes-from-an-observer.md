@@ -1,6 +1,6 @@
 # ADR 0040 — A signature's time comes from an observer, never from its signer
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

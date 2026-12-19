@@ -1,6 +1,6 @@
 # ADR 0048 — A plan's lifetime is declared in the spec and capped per tier by the trust root
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 

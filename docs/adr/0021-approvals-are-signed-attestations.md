@@ -1,6 +1,6 @@
 # ADR 0021 — An approval is a signed in-toto attestation over the plan hash
 
-- **Status:** Accepted
+- **Status:** Superseded by 0046
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

@@ -1,6 +1,6 @@
 # ADR 0050 — `writ-target` runs on each host, reached only through a hardened SSH forced command, with no daemon
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 - **Supersedes:** [ADR 0019](0019-writ-target-over-an-ssh-forced-command.md)

@@ -1,6 +1,6 @@
 # ADR 0022 — Each host's trust root is signed and rotated by a quorum of its admins, with permissions written in Cedar
 
-- **Status:** Accepted
+- **Status:** Superseded by 0045
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

@@ -1,6 +1,6 @@
 # ADR 0023 — Builders produce artifacts by digest, and a fixed set of verifiers on the host checks them
 
-- **Status:** Accepted
+- **Status:** Superseded by 0041
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

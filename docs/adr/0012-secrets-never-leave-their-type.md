@@ -1,6 +1,6 @@
 # ADR 0012 — Secrets never reach a log, an argument, an error, a trace or a fixture
 
-- **Status:** Accepted
+- **Status:** Superseded by 0049
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 
