@@ -46,6 +46,21 @@ func TestDeploying(t *testing.T) {
 		// AND nothing is installed on foo
 	})
 
+	t.Run("a break-glass build reaches a production host and is reported until replaced", func(t *testing.T) {
+		t.Skip("drafted: deploys a break-glass build and reports it until replaced")
+
+		// GIVEN a host foo in an environment of tier production that allows break-glass with the FIDO2 key bar
+		// AND a local build baz from a committed change, signed by bar with a touch and a PIN
+		// AND the break-glass plan for baz, approved
+
+		// WHEN writ apply runs
+		// AND writ status runs
+
+		// THEN foo runs baz
+		// AND status reports baz as an unverified build, naming bar
+		// AND the source of baz is in the store
+	})
+
 	t.Run("a stale run is refused by the host after a newer lease", func(t *testing.T) {
 		t.Skip("drafted: the host refuses a stale run after a newer lease")
 

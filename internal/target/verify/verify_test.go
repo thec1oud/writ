@@ -50,7 +50,7 @@ func TestSigstoreBundles(t *testing.T) {
 		t.Skip("drafted: accepts a bundle only with every identity the binding requires")
 
 		// GIVEN builder foo bound to the OIDC issuer bar, the repository baz with
-		// its immutable identifier, the workflow file qux and the protected ref quux
+		// its immutable identifier, the workflow file qux and the ref quux
 		// sigstore := testkit.VirtualSigstore(t)
 		// AND a bundle for an artifact whose certificate names, one case each:
 		//   all of them (accepted),
@@ -66,6 +66,22 @@ func TestSigstoreBundles(t *testing.T) {
 
 		// THEN only the first is accepted
 		// AND each refusal names the field that did not match
+	})
+
+	t.Run("a ref prefix matches only refs below it", func(t *testing.T) {
+		t.Skip("drafted: matches a ref prefix only below it")
+
+		// GIVEN builder foo bound to the ref prefix refs/heads/hotfix/
+		// AND bundles whose certificates name, one case each:
+		//   refs/heads/hotfix/bar (accepted),
+		//   refs/heads/hotfix,
+		//   refs/heads/hotfixbar,
+		//   refs/heads/baz/hotfix/bar
+
+		// WHEN each bundle is verified
+
+		// THEN only the first is accepted
+		// AND each refusal names the ref
 	})
 
 	t.Run("a bundle from an instance the trust root does not pin is refused", func(t *testing.T) {
@@ -222,6 +238,22 @@ func TestBreakGlass(t *testing.T) {
 
 		// THEN only the first is accepted
 		// AND each refusal names the condition that failed
+	})
+
+	t.Run("a break-glass is accepted only where the approved plan names it", func(t *testing.T) {
+		t.Skip("drafted: accepts a break-glass only as the approved plan names it")
+
+		// GIVEN a production environment foo that allows break-glass with the key bar
+		// AND an artifact baz without provenance, with a valid break-glass statement qux by bar
+		// AND an approved plan for foo installing baz that, one case each:
+		//   names qux by its digest (accepted),
+		//   names no break-glass statement,
+		//   names another statement's digest
+
+		// WHEN baz is verified for the plan
+
+		// THEN only the first is accepted
+		// AND each refusal names the plan's hash
 	})
 
 	t.Run("a TPM key's break-glass is accepted only where TPM keys are allowed", func(t *testing.T) {

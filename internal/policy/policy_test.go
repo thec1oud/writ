@@ -177,6 +177,21 @@ func TestBreakGlass(t *testing.T) {
 		// THEN only the person is allowed
 	})
 
+	t.Run("applying a break-glass plan needs break glass as well as apply", func(t *testing.T) {
+		t.Skip("drafted: requires break glass of whoever applies a break-glass plan")
+
+		// GIVEN an environment foo that allows break-glass
+		// AND a break-glass plan bar for foo
+		// AND the person baz, allowed to apply in foo, one case each:
+		//   also allowed to break glass there (allowed),
+		//   not allowed to break glass
+
+		// WHEN baz applies bar
+
+		// THEN only the first is allowed
+		// AND the refusal names break glass
+	})
+
 	t.Run("a break-glass plan needs the same approvals as any other", func(t *testing.T) {
 		t.Skip("drafted: counts approvals of a break-glass plan as usual")
 

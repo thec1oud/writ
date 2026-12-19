@@ -25,6 +25,7 @@ func TestHashing(t *testing.T) {
 		//   a target added or removed, a step's parameter, a step's check,
 		//   a step's rerun rule, a step's undo, a step's precondition,
 		//   a step's access profile,
+		//   the digest of an artifact's break-glass statement,
 		//   a step's batch, the expiry, a secret reference's pinned version,
 		//   the plan format version
 

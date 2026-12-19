@@ -16,6 +16,7 @@ func TestLoading(t *testing.T) {
 		//   an environment whose tier is not production, staging, testing,
 		//   development, local or other,
 		//   a production environment binding a builder to a key or digest verifier alone,
+		//   a production binding naming a whole ref namespace, refs/heads/ or refs/tags/, as a prefix,
 		//   a binding naming a Sigstore trusted root the document does not pin,
 		//   a tier with no longest plan lifetime,
 		//   an environment allowing an access profile the document does not define
