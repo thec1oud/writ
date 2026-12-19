@@ -60,7 +60,7 @@ such as "can anyone approve production alone?".
   their threshold, signers and identities with their kinds (person, CI, agent),
   environments with their tiers (ADR 0039), hosts with their signing keys and
   secret recipients (ADRs 0030, 0037), the `writ-release` identity that
-  `writ-target` upgrades must carry (ADR 0019), the Sigstore trusted roots it
+  `writ-target` upgrades must carry (ADR 0050), the Sigstore trusted roots it
   accepts and the builders and the verifier each is bound to per environment
   (ADR 0041), the access profiles steps may use (ADR 0044), the longest plan
   lifetime each tier allows (ADR 0048), and revocations.

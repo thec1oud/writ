@@ -17,7 +17,7 @@ provenance at Build level 2 and above requires a hosted build platform, so a
 build on a workstation cannot carry it, yet writ is meant to deploy from a
 workstation too.
 
-Verification has to happen on the host (ADRs 0018, 0019). If a builder's own
+Verification has to happen on the host (ADRs 0018, 0050). If a builder's own
 plugin code ran inside `writ-target`, third-party code would sit in the trust
 path of every host, and one buggy or malicious plugin could accept anything.
 
@@ -78,7 +78,7 @@ Sigstore bundle, KMS or key signature, SSH signature, and SLSA provenance
 predicates. No plugin code runs in the host's trust path. A new kind of
 verification is a release of `writ-target`.
 
-**The trust root binds each builder to a verifier, per environment** (ADR 0022),
+**The trust root binds each builder to a verifier, per environment** (ADR 0045),
 so `local` and `development` can accept a developer-signed local build while
 production requires CI provenance.
 
@@ -108,14 +108,14 @@ production builder otherwise is refused when loaded:
   certificates; otherwise an RFC 3161 timestamp from the instance's timestamp
   authority, as GitHub's instance issues. Which evidence is required is part
   of the binding;
-- the trust root's **revocations** (ADR 0022).
+- the trust root's **revocations** (ADR 0045).
 
 **Verification is offline.** The host verifies against the trusted root the
 trust root pins, and never fetches Sigstore's root or contacts a log during a
 deploy. Updating that material is a trust-root rotation.
 
 **The approving command shows** each artifact's repository, workflow, ref and
-commit from its verified provenance (ADR 0021).
+commit from its verified provenance (ADR 0046).
 
 Sandboxed WebAssembly verifiers, shipped by builders and run by `writ-target`,
 are on the road map, for kinds of verification the fixed set cannot express.
@@ -128,7 +128,7 @@ are on the road map, for kinds of verification the fixed set cannot express.
   Sigstore-signed SLSA provenance, such as GitHub Actions with artifact
   attestations; a reusable workflow named as the signer reaches Build Level 3.
 - writ's own releases are built that way, so `writ init-target` and upgrades
-  can verify `writ-target` (ADR 0019).
+  can verify `writ-target` (ADR 0050).
 - A private repository's provenance carries no public log entry: a misissued
   certificate there is not publicly detectable. The binding to repository
   identifier, workflow, ref and hosted runner, and revocation, still apply.

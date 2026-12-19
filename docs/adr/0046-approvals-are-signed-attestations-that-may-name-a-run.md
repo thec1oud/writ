@@ -10,7 +10,7 @@
 ADR 0021 is restated here whole, with one change and one correction.
 
 `writ-target` must check on the host that a plan was approved, with no server
-to ask (ADR 0019). The controller runs in-process, so anyone with the store's
+to ask (ADR 0050). The controller runs in-process, so anyone with the store's
 credentials can write to it (ADR 0018): an approval that is only a record in the
 store can be forged, and the host could not tell. To be checkable on the host,
 an approval must be a signature by an identity the host's trust root allows.

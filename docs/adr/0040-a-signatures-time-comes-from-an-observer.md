@@ -35,7 +35,7 @@ by an observer, never a time stated by the signer.**
   records; a transparency log's integrated time; a timestamp authority's
   RFC 3161 timestamp. The trust root names which logs and authorities are
   trusted, with the rest of an instance's trusted root (ADR 0041).
-- **A signer revoked from a time T** (ADR 0022): a host accepts a signature by
+- **A signer revoked from a time T** (ADR 0045): a host accepts a signature by
   it only if the host itself recorded that signature before T. Anything the
   host first sees after T is refused, whatever time it states.
 - **`writ verify`** judges a journal event signed by a key revoked from T by

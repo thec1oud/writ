@@ -64,6 +64,8 @@ pull request that brings it, as the last change before merging, and its
 | [0046](0046-approvals-are-signed-attestations-that-may-name-a-run.md) | An approval is a signed in-toto attestation over the plan hash, and may name the run it allows | Proposed |
 | [0047](0047-the-controller-verifies-the-trust-root-from-a-pinned-version.md) | The controller keeps the trust root's versions in the store and verifies them from a version pinned at `writ init` | Proposed |
 | [0048](0048-a-plans-lifetime-is-declared-and-capped-per-tier.md) | A plan's lifetime is declared in the spec and capped per tier by the trust root | Proposed |
+| [0049](0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md) | Secrets never reach a log, an argument, an error, a trace or a fixture; they are masked on the host, and encrypted at rest where the host can | Proposed |
+| [0050](0050-writ-target-over-a-hardened-ssh-forced-command.md) | `writ-target` runs on each host, reached only through a hardened SSH forced command, with no daemon | Proposed |
 
 ## Writing one
 

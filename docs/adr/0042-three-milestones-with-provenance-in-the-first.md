@@ -14,15 +14,15 @@ ADRs 0017 to 0035 describe a lot for one person to build before the first real
 deployment, and none of it is proven until the first system is deployed with it.
 Some of the design must exist from the start, because changing it later is a
 rewrite or a signed migration across every host: the API (ADR 0018), the trust
-root and its Cedar policies (ADR 0022), the plugin contract (ADR 0024), signed
+root and its Cedar policies (ADR 0045), the plugin contract (ADR 0024), signed
 requests (ADR 0037), and where secrets are read (ADR 0030). The first milestone
 already deploys a real production system, so its security cannot wait for the
 second. Other parts can wait without cost.
 
 Drafting the first milestone's behaviour found that it could not meet its own
 rules: production refuses an artifact backed by a signature alone, and
-`writ-target` is installed and upgraded only with provenance (ADRs 0019,
-0041), but ADR 0036 gave the first milestone only the digest and key
+`writ-target` is installed and upgraded only with provenance (ADRs 0041,
+0050), but ADR 0036 gave the first milestone only the digest and key
 verifiers. Verifying Sigstore-signed provenance does not need people to sign
 with Sigstore: CI signs it, and the host only verifies.
 
@@ -34,19 +34,23 @@ with Sigstore: CI signs it, and the host only verifies.
 - The controller in-process behind the API.
 - The local store, with the journal and leases.
 - Approvals and requests signed with SSH keys, FIDO2 keys included
-  (ADRs 0021, 0037).
-- The trust root with Cedar policies, expiry, revocation judged by observer
-  time, and environment tiers; production's two-person default, with
-  `solo: true` (ADRs 0022, 0031, 0039, 0040).
+  (ADRs 0037, 0046).
+- The trust root with Cedar policies (an `inspect` action included),
+  rotation as TUF rotates its root, expiry, revocation judged by observer
+  time, environment tiers and plan lifetime caps; the controller verifying it
+  from a pinned version; production's two-person default, with `solo: true`
+  (ADRs 0031, 0039, 0040, 0045, 0047, 0048).
 - `writ-target`, unprivileged and hardened, with host keys, release-signed
-  upgrades and sandboxed steps (ADRs 0019, 0038), and the digest, key,
+  upgrades, and steps run under administrator-installed access profiles
+  (ADRs 0044, 0050), and the digest, key,
   **Sigstore bundle and SLSA provenance** verifiers, verifying offline
   (ADR 0041).
 - writ's own release workflow, producing `writ-target` with Sigstore-signed
   provenance, so that `writ init-target` and upgrades can verify it.
 - The systemd driver and the local and OCI builders, as real plugins.
-- The SOPS and OpenBao secret stores, read on the host, and the three delivery
-  modes (ADRs 0012, 0030).
+- The SOPS and OpenBao secret stores, read on the host, the three delivery
+  modes, credentials encrypted at rest where the host's systemd allows, and
+  output masked on the host (ADRs 0030, 0049).
 - Built-in and `exec` steps, rollout batches, resuming, and switching back on a
   failed check.
 
@@ -89,8 +93,8 @@ managers, more drivers, WebAssembly verifiers, transparency-log anchoring.
   people, OIDC and write-once storage are among the heaviest parts, and none is
   needed to replace the first script.
 - **A smaller first slice, without plugins, the trust root or Cedar.**
-  Rejected: ADRs 0022 and 0024 exist to avoid migrating signed policy and
+  Rejected: ADRs 0024 and 0045 exist to avoid migrating signed policy and
   porting built-in drivers later; leaving them out brings that rewrite back.
 - **Provenance verification left in the second milestone** (ADR 0036).
   Rejected: the first milestone's production would accept a key-signed build,
-  and `writ-target` could not be installed as ADR 0019 requires.
+  and `writ-target` could not be installed as ADR 0050 requires.

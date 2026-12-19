@@ -62,7 +62,10 @@ Two facts from the same source make a safe alternative possible:
 - **A polkit rule**, installed by `writ init-target`, lets the deploy user use
   exactly these verbs on exactly these units, and nothing else:
   - `start` and `stop` on instances of the profile templates;
-  - `start`, `stop` and `restart` on the service units the trust root names.
+  - `start`, `stop` and `restart` on the service units the trust root names;
+  - on systemd 256 or later, `io.systemd.credentials.encrypt`, so that
+    `writ-target` can have systemd encrypt credentials at rest (ADR 0049).
+    Encrypting gives no way to decrypt, which is not granted.
 
   It grants no other verb (no `set-property`, no `kill`), no unit file
   management, and no transient units. The list of units is a root-owned file
@@ -99,7 +102,7 @@ Two facts from the same source make a safe alternative possible:
   rather than declared per step; a step that needs new access needs a new
   profile, installed by `writ init-target`.
 - Template instances outlive the SSH session as transient units did, and
-  `writ-target` still reads each step's result from its own record (ADR 0019).
+  `writ-target` still reads each step's result from its own record (ADR 0050).
 - polkit itself is a privileged component (PwnKit); hosts must keep it patched,
   and `writ init-target` checks for known-vulnerable versions.
 - A service cannot rewrite its own binary or configuration release.

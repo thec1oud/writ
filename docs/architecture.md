@@ -63,7 +63,7 @@ property that rules it out, and where that property is enforced.
 
 A deployed program that prints its own secrets is outside what writ can
 prevent; the plan shows where a weaker delivery mode is in use
-([ADR 0012](adr/0012-secrets-never-leave-their-type.md)).
+([ADR 0049](adr/0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md)).
 
 ## Invariants
 
@@ -86,7 +86,7 @@ does not trust the machine that sent it work.
    not safe to re-run, and whose check does not pass, is *unknown*, and the run
    stops for a person's recorded decision.
 8. **Secrets never reach** writ's logs, arguments, errors, traces, journal or
-   fixtures, and are read only on the host (ADRs 0012, 0030).
+   fixtures, and are read only on the host (ADRs 0030, 0049).
 9. **Every action is attributed** to a distinct identity, person, CI, AI agent
    or host, and recorded before and after it happens in a journal that is
    chained and signed, and on a team store kept on write-once storage.
@@ -135,7 +135,7 @@ secret values held, and no host trusting it without its own checks.
 
 A small binary on each host, reached only through a hardened **SSH forced
 command**; it is not a daemon and opens no port
-([ADR 0019](adr/0019-writ-target-over-an-ssh-forced-command.md)). For every
+([ADR 0050](adr/0050-writ-target-over-a-hardened-ssh-forced-command.md)). For every
 request it:
 
 1. verifies that the **request is signed by its principal** and that Cedar
@@ -168,8 +168,13 @@ and a release's digest is checked again before every switch
 
 `writ init-target`, run by an administrator, verifies `writ-target` against
 writ's release signature and provenance, installs it with the first trust root,
-the host's keys, the polkit rule, the service units and an sshd block that
-allows public keys only and no forwarding, and pins the host's SSH key.
+the host's keys, the polkit rule, the profiles' templates, the service units, a
+forced command naming `writ-target` by its absolute path, and an sshd block
+for the deploy user that allows public keys only, no forwarding and no tunnels
+(`PermitTunnel no`: OpenSSH's `restrict` and `DisableForwarding` each missed
+tunnel forwarding before versions 10.4 to 10.6), and pins the host's SSH key.
+It judges OpenSSH by the distribution's package version, which carries
+backported fixes, not by the upstream version alone.
 `writ-target` accepts upgrades of itself only when signed by the `writ-release`
 identity in the trust root, and never a lower version. A daemon that connects
 out, for hosts SSH cannot reach, is a later transport around the same step
@@ -398,8 +403,13 @@ values
 ([ADR 0030](adr/0030-secret-stores-sops-and-openbao-read-on-the-host.md)). Plans
 carry secrets by reference only, pinned to a version. Each secret declares how
 its program receives it: `credential` (systemd credentials, the default),
-`file`, or `env`, which the plan marks as weaker and policy can forbid
-([ADR 0012](adr/0012-secrets-never-leave-their-type.md)).
+`file`, or `env`, which the plan marks as weaker and policy can forbid. A
+credential is encrypted at rest where the host's systemd can do it for an
+unprivileged caller (256 or later, through polkit); on older hosts it is a file
+only the deploy user can read, and the plan says so. Step output is masked on
+the host, against every value delivered in the run, before it is recorded or
+sent back: `writ-target` is the only part of writ that holds the values
+([ADR 0049](adr/0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md)).
 
 ### Identity, people, CI and AI agents
 
@@ -454,14 +464,14 @@ would be attacked. The design answers in layers:
 | A stolen deploy key or store credential | Transport and storage only; neither authorises anything on a host |
 | A stolen signing key used with a backdated time | Signature times come from an observer, never the signer (ADR 0040) |
 | A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest; in production, Sigstore-signed provenance from a builder bound to repository, workflow, ref and hosted runner, with an observer timestamp; revocation (ADR 0041) |
-| A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0019) |
+| A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0050) |
 | An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADR 0046) |
 | One phished approver | Two distinct people for production by default, production marked by a required tier in the trust root (ADRs 0031, 0039) |
 | Replay and downgrade | Approved plans run once; nonces; rollback valid only while its release runs (ADRs 0028, 0037) |
 | A prompt-injected AI agent | Cannot approve, thaw, unlock or apply unapproved work to production, enforced on the host (ADR 0031) |
 | A malicious or buggy step | Run under an administrator-installed profile, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0027, 0044) |
 | History rewritten | Chained, signed events on write-once storage (ADR 0032) |
-| SSH itself | Forced command with every forwarding disabled, public keys only, minimum OpenSSH, pinned host keys (ADR 0019) |
+| SSH itself | Forced command by absolute path, every forwarding and tunnels disabled, public keys only, OpenSSH fixes checked by distribution package version, pinned host keys (ADR 0050) |
 | Parser and display tricks | Strict decoders, canonical bytes signed, invisible characters refused (ADRs 0020, 0033) |
 
 ## Milestones
@@ -470,7 +480,7 @@ would be attacked. The design answers in layers:
 
 | Milestone | Holds | Proves |
 |---|---|---|
-| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals and requests signed with SSH or FIDO2 keys; trust root with Cedar, expiry, revocation judged by observer time, environment tiers, and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with host keys, release-signed upgrades, sandboxed steps, and the digest, key, Sigstore bundle and SLSA provenance verifiers, offline; writ's own release workflow with provenance; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
+| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals and requests signed with SSH or FIDO2 keys; trust root with Cedar (`inspect` included), TUF rotation, expiry, revocation judged by observer time, environment tiers and plan lifetime caps, verified by the controller from a pinned version, and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with host keys, release-signed upgrades, steps under administrator-installed access profiles, and the digest, key, Sigstore bundle and SLSA provenance verifiers, offline; writ's own release workflow with provenance; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host, with output masked on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
 | **v0.2, team** | S3-compatible store with write-once retention and `writ doctor`; Sigstore keyless signing of approvals and requests by people and CI, and OIDC identities; short-lived SSH certificates; AI agents as principals; gates; pre-approved rollback | A team and its agents share it safely |
 | **v0.3, product seams** | The OpenTelemetry exporter; object storage and GitHub Releases builders; the API served over the network as the first `writ server` | Others can adopt it |
 

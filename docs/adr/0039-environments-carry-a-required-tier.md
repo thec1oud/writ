@@ -7,7 +7,7 @@
 ## Context
 
 ADR 0031 makes production need two distinct people, neither of them the plan's
-author, unless the trust root sets `solo: true`. ADR 0023 makes production
+author, unless the trust root sets `solo: true`. ADR 0041 makes production
 refuse an artifact backed by a signature alone. Neither says how a host knows
 that an environment is production, and neither says how many approvals any
 other environment needs. Invariant 1 of the architecture says every run needs
@@ -34,7 +34,7 @@ silently gets the weaker rules.
 
 The marker also has to live where the host enforces it. A spec is read by the
 controller, which anyone holding the store's credentials can skip (ADR 0018);
-only the trust root is signed by a quorum and held by every host (ADR 0022).
+only the trust root is signed by a quorum and held by every host (ADR 0045).
 
 A developer's own machine and a development environment shared by a team are
 different risks: one person's sandbox, and a place several people and their
@@ -57,10 +57,10 @@ work depend on.
   without a tier, or with a value outside this list, is refused when loaded. An
   environment called `production` whose tier is `development` is development.
 - **The tier lives only in the trust root.** A spec cannot set or change it; a
-  deploy cannot change it (ADR 0022). An environment the trust root does not
+  deploy cannot change it (ADR 0045). An environment the trust root does not
   name is refused: no builder is bound there and no policy allows anything in
   it.
-- **Approval defaults, enforced on the host through Cedar (ADRs 0022, 0037):**
+- **Approval defaults, enforced on the host through Cedar (ADRs 0037, 0045):**
   - `production`: two distinct people, neither of them the plan's author
     (ADR 0031). With `solo: true`, one person, who may be the author; the
     exception exists so that a project with one person can deploy its own
