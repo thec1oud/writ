@@ -341,13 +341,15 @@ requires CI provenance.
 
 A signature alone is never enough for production. In every `production`
 environment a builder's binding must require a **Sigstore bundle** whose
-certificate was issued to the named OIDC issuer, repository (by its immutable
-identifier as well as its name), workflow file and protected ref, on a hosted
-runner; **SLSA v1 provenance** in it whose subject is the artifact's digest and
-which names the commit; an **observer timestamp**, from the instance's
-transparency log where it keeps one, or its timestamp authority where it does
-not (GitHub's instance for private repositories keeps no log); and the trust
-root's revocations. A trust root that binds a production builder any other way
+certificate was issued to the named OIDC issuer, repository and owner (by
+their immutable identifiers as well as their names), workflow file and
+protected ref, on a hosted runner; **SLSA v1 provenance** in it whose subject
+is the artifact's digest, which names the commit, and whose external
+parameters are all ones the binding recognises; an **observer timestamp**,
+from the instance's transparency log (with a signed certificate timestamp)
+where it keeps one, or its timestamp authority where it does not (GitHub's
+instance for private repositories keeps no log); and the trust root's
+revocations. A trust root that binds a production builder any other way
 is refused. Verification is offline, against the Sigstore trusted roots the
 trust root pins. Sandboxed WebAssembly verifiers are on the road map
 ([ADR 0041](adr/0041-builders-and-fixed-verifiers-provenance-for-production.md)).

@@ -44,7 +44,22 @@ What changed since ADR 0023:
    verifying either offline against a trusted root (`gh attestation
    trusted-root`), and recommends checking the repository's immutable
    identifier, not only its name. Its attestations on their own provide SLSA
-   v1.0 Build Level 2.
+   v1.0 Build Level 2. GitHub's own verifier (`gh attestation verify`, in
+   `cli/cli`) requires, for the Public Good Instance, a signed certificate
+   timestamp, a transparency-log entry and an observer timestamp, and for
+   GitHub's instance a signed timestamp from its timestamp authority; it can
+   refuse self-hosted runners (`--deny-self-hosted-runners`).
+
+SLSA's verification guidance (slsa.dev, "Verifying artifacts", v1.0) names the
+checks: the envelope's signature against the verifier's roots of trust; the
+statement's subject against the artifact's digest; the predicate type
+`https://slsa.dev/provenance/v1`; the builder, looked up by the pair of its
+signing identity and its `builder.id`; the canonical source repository; and
+the `buildType` and `externalParameters` against expected values, where "any
+unrecognized externalParameters SHOULD cause verification to fail". Fulcio
+records the workflow's identity in certificate extensions, among them the
+source repository's and owner's identifiers and the runner environment
+(`hosted` or `self-hosted`).
 
 ## Decision
 
@@ -76,20 +91,23 @@ production builder otherwise is refused when loaded:
 - **a Sigstore bundle** whose certificate was issued, by an instance whose
   trusted root the trust root pins, to:
   - the **OIDC issuer** the binding names;
-  - the **repository**, by its immutable identifier as well as its name, and
-    its owner;
+  - the **repository** and its **owner**, each by its immutable identifier as
+    well as its name;
   - the **workflow file** and the **protected ref** that may produce it, not any
     workflow in the repository (TeamPCP's repointed action tags and
     `pull_request_target` abuse, 2026; tj-actions, 2025; Ultralytics, 2024);
   - a **hosted runner**, unless the binding explicitly allows self-hosted ones;
 - **SLSA v1 provenance** in that bundle, whose subject is the artifact's digest
-  and whose build type, workflow, ref and source commit match the binding; the
-  builder's identity is the signing certificate's, never the statement's own
-  claim;
+  and whose build type, workflow, ref and source commit match the binding;
+  external parameters the binding does not recognise are refused; the
+  builder is identified by the signing certificate together with a
+  `builder.id` the binding accepts for it, never by `builder.id` alone;
 - **an observer timestamp** (ADR 0040): inclusion in the instance's
   transparency log where the instance keeps one, as the Public Good Instance
-  does; otherwise an RFC 3161 timestamp from the instance's timestamp
-  authority. Which evidence is required is part of the binding;
+  does, together with a signed certificate timestamp where it logs its
+  certificates; otherwise an RFC 3161 timestamp from the instance's timestamp
+  authority, as GitHub's instance issues. Which evidence is required is part
+  of the binding;
 - the trust root's **revocations** (ADR 0022).
 
 **Verification is offline.** The host verifies against the trusted root the
