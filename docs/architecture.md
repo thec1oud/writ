@@ -374,8 +374,8 @@ requires CI provenance.
 A signature alone is never enough for production. In every `production`
 environment a builder's binding must require a **Sigstore bundle** whose
 certificate was issued to the named OIDC issuer, repository and owner (by
-their immutable identifiers as well as their names), workflow file and
-protected ref, on a hosted runner; **SLSA v1 provenance** in it whose subject
+their immutable identifiers as well as their names), workflow file and refs,
+on a hosted runner; **SLSA v1 provenance** in it whose subject
 is the artifact's digest, which names the commit, and whose external
 parameters are all ones the binding recognises; an **observer timestamp**,
 from the instance's transparency log (with a signed certificate timestamp)
@@ -383,8 +383,19 @@ where it keeps one, or its timestamp authority where it does not (GitHub's
 instance for private repositories keeps no log); and the trust root's
 revocations. A trust root that binds a production builder any other way
 is refused. Verification is offline, against the Sigstore trusted roots the
-trust root pins. Sandboxed WebAssembly verifiers are on the road map
-([ADR 0041](adr/0041-builders-and-fixed-verifiers-provenance-for-production.md)).
+trust root pins.
+
+In an emergency the order is: a release already built; then a hosted build of a
+hotfix ref, before any merge; and only when no hosted build can be had,
+**break-glass**, a declared exception that deploys a local build without
+provenance. It is off unless the trust root turns it on for an environment. It
+needs a signature by a key registered for this alone, a FIDO2 key with a touch
+and a PIN, or a TPM key where the admins allow one; a build from a commit, its
+unpushed commits kept in the store; a short-lived plan with the usual
+approvals; and a person, never CI or an AI agent. `writ status` reports the
+environment until a release with provenance replaces it. It proves who made the
+exception, not what was built. Sandboxed WebAssembly verifiers are on the road
+map ([ADR 0051](adr/0051-break-glass-when-no-hosted-build-can-be-had.md)).
 
 ### Plugins
 
@@ -476,7 +487,8 @@ would be attacked. The design answers in layers:
 | A compromised deploying machine, CI job, plugin or AI agent | It holds no production secrets (ADR 0030); the host acts only on signed requests and approved plans (ADRs 0037, 0046) |
 | A stolen deploy key or store credential | Transport and storage only; neither authorises anything on a host |
 | A stolen signing key used with a backdated time | Signature times come from an observer, never the signer (ADR 0040) |
-| A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest; in production, Sigstore-signed provenance from a builder bound to repository, workflow, ref and hosted runner, with an observer timestamp; revocation (ADR 0041) |
+| A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest; in production, Sigstore-signed provenance from a builder bound to repository, workflow, ref and hosted runner, with an observer timestamp; revocation (ADR 0051) |
+| The hosted build is down when a fix is urgent | A release already built, or a declared, signed, short-lived break-glass, reported until it is replaced (ADR 0051) |
 | A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0050) |
 | An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADR 0046) |
 | One phished approver | Two distinct people for production by default, production marked by a required tier in the trust root (ADRs 0031, 0039) |
@@ -494,7 +506,7 @@ would be attacked. The design answers in layers:
 
 | Milestone | Holds | Proves |
 |---|---|---|
-| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals, plan authorship and requests signed with SSH or FIDO2 keys; trust root with Cedar (`inspect` included), TUF rotation, expiry, revocation judged by observer time, environment tiers and plan lifetime caps, verified by the controller from a pinned version, and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with host keys, release-signed upgrades, steps under administrator-installed access profiles, and the digest, key, Sigstore bundle and SLSA provenance verifiers, offline; writ's own release workflow with provenance; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host, with output masked on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
+| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals, plan authorship and requests signed with SSH or FIDO2 keys; trust root with Cedar (`inspect` included), TUF rotation, expiry, revocation judged by observer time, environment tiers and plan lifetime caps, verified by the controller from a pinned version, and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with host keys, release-signed upgrades, steps under administrator-installed access profiles, and the digest, key, Sigstore bundle and SLSA provenance verifiers, offline; break-glass; writ's own release workflow with provenance; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host, with output masked on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
 | **v0.2, team** | S3-compatible store with write-once retention and `writ doctor`; Sigstore keyless signing of approvals and requests by people and CI, and OIDC identities; short-lived SSH certificates; AI agents as principals; gates; pre-approved rollback | A team and its agents share it safely |
 | **v0.3, product seams** | The OpenTelemetry exporter; object storage and GitHub Releases builders; the API served over the network as the first `writ server` | Others can adopt it |
 

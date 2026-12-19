@@ -66,6 +66,7 @@ pull request that brings it, as the last change before merging, and its
 | [0048](0048-a-plans-lifetime-is-declared-and-capped-per-tier.md) | A plan's lifetime is declared in the spec and capped per tier by the trust root | Accepted |
 | [0049](0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md) | Secrets never reach a log, an argument, an error, a trace or a fixture; they are masked on the host, and encrypted at rest where the host can | Accepted |
 | [0050](0050-writ-target-over-a-hardened-ssh-forced-command.md) | `writ-target` runs on each host, reached only through a hardened SSH forced command, with no daemon | Accepted |
+| [0051](0051-break-glass-when-no-hosted-build-can-be-had.md) | Builders produce artifacts by digest, fixed verifiers on the host check them, and production requires Sigstore-signed provenance or a declared break-glass | Proposed |
 
 ## Writing one
 
