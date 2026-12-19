@@ -61,8 +61,8 @@ work depend on.
   name is refused: no builder is bound there and no policy allows anything in
   it.
 - **Approval defaults, enforced on the host through Cedar (ADRs 0037, 0045):**
-  - `production`: two distinct people, neither of them the plan's author
-    (ADR 0031). With `solo: true`, one person, who may be the author; the
+  - `production`: two distinct people, neither of them the plan's author,
+    who is whoever signed its authorship (ADRs 0031, 0046). With `solo: true`, one person, who may be the author; the
     exception exists so that a project with one person can deploy its own
     production, and it is signed, journaled and shown on every plan.
   - every other tier: one approval by a person allowed to approve in that

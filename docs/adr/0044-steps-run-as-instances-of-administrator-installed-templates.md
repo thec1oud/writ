@@ -61,6 +61,14 @@ Two facts from the same source make a safe alternative possible:
   does not have is refused. A trust root may name profiles and services before
   an administrator has installed them on every host; each host reports which
   it has (`inspect`, ADR 0045), and refuses steps that need the others.
+- **Built-in steps run under the built-in profile**, which `writ init-target`
+  installs on every host: its template runs the step runner as the deploy
+  user, with the default sandbox except that it may write the release
+  directories and `current`, and it acts with the deploy user's polkit grants.
+  Only the built-in kinds (receive, install, switch, restart, check) use it;
+  a plan whose `exec` step names it is refused, by the planner and by the
+  host. Running built-in steps in a unit, rather than in `writ-target`'s own
+  process, keeps a long install or check independent of the SSH session.
 - **A polkit rule**, installed by `writ init-target`, lets the deploy user use
   exactly these verbs on exactly these units, and nothing else:
   - `start` and `stop` on instances of the profile templates;
@@ -117,6 +125,9 @@ Two facts from the same source make a safe alternative possible:
 - **Steps in the deploy user's own service manager** (`systemd --user`).
   Rejected: steps would run as the user that owns every release, could not run
   as a service's user, and lose `DynamicUser=`.
+- **Built-in steps run inside `writ-target`'s own process.** Rejected: a long
+  install or health check would end with the SSH session that started it,
+  against "no step depends on a live connection".
 - **A small root helper that builds transient units with an enforced sandbox.**
   Rejected: new privileged code on every host, to do what template units and
   polkit already enforce.

@@ -52,6 +52,18 @@ What changed since ADR 0012:
    receives in `$CREDENTIALS_DIRECTORY`, in non-swappable memory readable only
    by the service's user (`systemd.exec(5)`).
 
+3. **An unprivileged writer cannot rely on fixed paths or file ownership.** A
+   unit an administrator installed names its credentials, so each new secret
+   would need the unit changed, but systemd loads every file of a directory
+   given to `LoadCredential=` as a credential of its own, named
+   `<ID>_<file>`, within a total of 1 MB per unit (`systemd.exec(5)`, 255).
+   And the deploy user cannot create a file owned by a service's user. POSIX
+   ACLs let the file's owner grant one other user read; a directory's default
+   ACL is inherited by each file created in it, limited by the mode the file is
+   created with (`acl(5)`): created `0600` it grants nothing, created `0640` it
+   grants read to that user and, with `group::---`, nothing to the file's
+   group.
+
 ## Decision
 
 **An invariant: no secret value is ever written to a log, a trace, an error
@@ -75,7 +87,10 @@ Enforced, strongest first:
    declares**, read and decrypted on the host (ADR 0030), and never as an
    argument in any mode:
    - `credential`, the default: a systemd credential, which the program reads
-     from `$CREDENTIALS_DIRECTORY`.
+     from `$CREDENTIALS_DIRECTORY`. Each service, and each step instance, has
+     one credentials directory that `writ init-target` creates and its unit
+     loads whole, so `writ-target` adds a secret by writing a file there, with
+     no change to the unit.
      - **On a host with systemd 256 or later it is encrypted at rest**:
        `writ-target` has systemd encrypt it through
        `io.systemd.Credentials.Encrypt`, which the host's polkit rule allows
@@ -89,7 +104,16 @@ Enforced, strongest first:
        `writ-target` delivers in the form that was installed, so upgrading a
        host's systemd changes nothing until an administrator runs
        `writ init-target` again.
-   - `file`: a file readable only by the service's user;
+   - `file`: a file readable only by the service's user, in a directory
+     `writ init-target` creates for the service, owned by the deploy user.
+     Where the filesystem supports POSIX ACLs, the directory's default ACL
+     grants the service's user read and nothing to its group or others.
+     Otherwise the directory carries the service's group with the setgid bit,
+     and is used only if that group holds the service's user alone, as a
+     per-user group does. `writ-target` creates each file with mode `0640`,
+     which the ACL's mask needs, and checks the file's effective permissions
+     after writing it. A host where neither holds refuses `file` mode for that
+     service, and reports which it uses (`inspect`);
    - `env`: an `EnvironmentFile` with mode 0600, for programs that read their
      environment. The plan marks every `env` secret as weaker, and policy can
      forbid the mode per environment (ADR 0045).
@@ -124,6 +148,13 @@ Enforced, strongest first:
 
 ## Alternatives considered
 
+- **One credential path per secret in each unit.** Rejected: every new secret
+  would need an administrator to change the unit.
+- **`file` mode through the service's group alone.** Rejected as the first
+  choice: any other member of the group could read the file. It is the
+  fallback where ACLs are missing, and only for a group of one.
+- **`file` mode through ACLs alone.** Rejected: a host whose filesystem lacks
+  them would lose the mode, though a per-user group gives the same guarantee.
 - **The controller masking again**, as ADR 0012 decided. Rejected: it holds no
   values, by ADR 0030.
 - **The host sending the controller fingerprints of the values to mask.**

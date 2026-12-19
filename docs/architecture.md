@@ -159,7 +159,9 @@ request it:
 
 It runs as an **unprivileged deploy user**. Each access profile is a template
 unit an administrator installed, fixing the user, sandbox and access of every
-step that uses it. A polkit rule lets the deploy user start and stop instances
+step that uses it. Built-in steps (receive, install, switch, restart, check)
+run under a built-in profile as the deploy user, which may write releases;
+`exec` steps can never name it. A polkit rule lets the deploy user start and stop instances
 of those templates and start, stop and restart the services the trust root
 names, and, on systemd 256 or later, have systemd encrypt credentials; nothing
 else: no other verb, no unit files and no transient units,
@@ -226,8 +228,10 @@ An approval is an **in-toto Statement whose subject is the plan hash, in a DSSE
 envelope**, the format cosign and SLSA use. Signers are pluggable: an SSH key
 first, then Sigstore keyless through an OIDC identity, and KMS or file keys for
 sites that work offline. The host checks the signatures and the signers against
-its trust root. An approval naming no run is consumed by the first run of its
-plan; a second run needs a new set of approvals naming it
+its trust root. Every plan also carries an **authorship attestation** in the
+same format, signed by whoever made it, so "not the plan's author" is checked
+against a signature, not a claim. An approval naming no run is consumed by the
+first run of its plan; a second run needs a new set of approvals naming it
 ([ADR 0046](adr/0046-approvals-are-signed-attestations-that-may-name-a-run.md)).
 
 **What is signed is what is seen.** The approving command computes the hash
@@ -411,7 +415,11 @@ its program receives it: `credential` (systemd credentials, the default),
 `file`, or `env`, which the plan marks as weaker and policy can forbid. A
 credential is encrypted at rest where the host's systemd can do it for an
 unprivileged caller (256 or later, through polkit); on older hosts it is a file
-only the deploy user can read, and the plan says so. Step output is masked on
+only the deploy user can read, and the plan says so. Each service loads one
+credentials directory whole, so a new secret needs no change to its unit. A
+`file` secret is readable only by the service's user: through a default ACL
+where the filesystem has them, or else through a group that holds that user
+alone. Step output is masked on
 the host, against every value delivered in the run, before it is recorded or
 sent back: `writ-target` is the only part of writ that holds the values
 ([ADR 0049](adr/0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md)).
@@ -472,6 +480,7 @@ would be attacked. The design answers in layers:
 | A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0050) |
 | An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADR 0046) |
 | One phished approver | Two distinct people for production by default, production marked by a required tier in the trust root (ADRs 0031, 0039) |
+| An author approving their own plan | Authorship is a signed attestation, and production does not count the author's approval (ADR 0046) |
 | Replay and downgrade | Approved plans run once; nonces; rollback valid only while its release runs (ADRs 0028, 0037) |
 | A prompt-injected AI agent | Cannot approve, thaw, unlock or apply unapproved work to production, enforced on the host (ADR 0031) |
 | A malicious or buggy step | Run under an administrator-installed profile, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0027, 0044) |
