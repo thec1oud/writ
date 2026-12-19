@@ -35,21 +35,35 @@ func TestInstalling(t *testing.T) {
 		// THEN bar is not root, has no sudo rule and is in no privileged group
 	})
 
-	t.Run("the polkit rule lets the deploy user manage only writ-* units and the named services", func(t *testing.T) {
-		t.Skip("drafted: lets the deploy user manage only writ-* units and named services")
+	t.Run("the polkit rule allows the deploy user only the named verbs on the named units", func(t *testing.T) {
+		t.Skip("drafted: allows the deploy user only the named verbs on the named units")
 
-		// GIVEN a host prepared with a trust root naming the service foo
+		// GIVEN a host prepared with a trust root naming the service foo and the profile baz
 		// AND the deploy user bar
-		// AND a unit name baz starting with writ-
 		// AND the service qux, which the trust root does not name
 
 		// WHEN bar asks systemd, one case each:
-		//   to start a transient unit writ-baz,
-		//   to restart foo,
-		//   to restart qux, which the trust root does not name,
-		//   to start a transient unit named qux
+		//   to start an instance of baz's template (allowed),
+		//   to stop an instance of baz's template (allowed),
+		//   to restart foo (allowed),
+		//   to set a property of foo or of an instance of baz,
+		//   to kill foo,
+		//   to restart qux,
+		//   to start a transient unit of any name, foo's and baz's instances' included,
+		//   to enable, disable or link any unit file
 
-		// THEN only the first two are allowed
+		// THEN only the cases marked allowed are allowed
+	})
+
+	t.Run("each access profile the trust root names is installed as a template", func(t *testing.T) {
+		t.Skip("drafted: installs a template for each profile the trust root names")
+
+		// GIVEN a trust root naming the profiles foo and bar
+
+		// WHEN init-target runs
+
+		// THEN a template unit for each is installed with the user, sandbox and access its profile states
+		// AND the list of units the deploy user may manage is a file only root can write
 	})
 
 	t.Run("the deploy key's line forces writ-target with every forwarding disabled", func(t *testing.T) {

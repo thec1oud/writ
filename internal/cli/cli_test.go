@@ -105,6 +105,21 @@ func TestInit(t *testing.T) {
 	})
 }
 
+func TestPinning(t *testing.T) {
+	t.Run("init pins the trust root by the hash a person gives it, outside the store", func(t *testing.T) {
+		t.Skip("drafted: pins the trust root by a given hash, outside the store")
+
+		// GIVEN a trust root foo whose hash is bar
+		// AND a store holding foo
+
+		// WHEN writ init runs with bar
+
+		// THEN bar is recorded in the deploying machine's own configuration
+		// AND nothing about the pin is written to the store
+		// AND init refuses to pin a version without being given its hash
+	})
+}
+
 func TestPlugin(t *testing.T) {
 	t.Run("writ plugin starts a built-in plugin", func(t *testing.T) {
 		t.Skip("drafted: starts a built-in plugin with writ plugin <name>")

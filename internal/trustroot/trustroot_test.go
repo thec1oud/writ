@@ -16,7 +16,9 @@ func TestLoading(t *testing.T) {
 		//   an environment whose tier is not production, staging, testing,
 		//   development, local or other,
 		//   a production environment binding a builder to a key or digest verifier alone,
-		//   a binding naming a Sigstore trusted root the document does not pin
+		//   a binding naming a Sigstore trusted root the document does not pin,
+		//   a tier with no longest plan lifetime,
+		//   an environment allowing an access profile the document does not define
 
 		// WHEN foo is loaded
 		// _, err := trustroot.Load(document)
@@ -40,13 +42,33 @@ func TestTiers(t *testing.T) {
 	})
 }
 
+func TestPinning(t *testing.T) {
+	t.Run("a chain is trusted only from its pinned version", func(t *testing.T) {
+		t.Skip("drafted: trusts a chain only from its pinned version")
+
+		// GIVEN versions 1 to 3 of a trust root in a store
+		// AND version 1 pinned by its hash
+		// AND, one case each:
+		//   versions 2 and 3 properly signed (version 3 is trusted),
+		//   version 2 replaced in the store by a version signed by other admins,
+		//   version 1 in the store replaced, so it no longer matches the pin
+
+		// WHEN the chain is walked from the pin
+		// root, err := trustroot.Walk(ctx, store, pin)
+
+		// THEN only the first case yields version 3
+		// AND each other names the version where the chain breaks
+	})
+}
+
 func TestRotating(t *testing.T) {
-	t.Run("a new version signed by a threshold of the current admins is accepted", func(t *testing.T) {
-		t.Skip("drafted: accepts a new version signed by a threshold of current admins")
+	t.Run("a new version signed by a threshold of the old admins and of its own is accepted", func(t *testing.T) {
+		t.Skip("drafted: accepts version N+1 signed by thresholds of N's admins and its own")
 
 		// GIVEN a held trust root at version 1 with admins foo, bar and baz
 		// and a threshold of two
-		// AND version 2, signed by foo and bar
+		// AND version 2 with admins foo, bar and qux and a threshold of two,
+		// signed by foo, bar and qux
 
 		// WHEN version 2 is offered
 		// next, err := held.Rotate(offered)
@@ -54,15 +76,17 @@ func TestRotating(t *testing.T) {
 		// THEN it is accepted as the held version
 	})
 
-	t.Run("a new version short of the current threshold is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a new version short of the current threshold")
+	t.Run("a new version short of either threshold is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses version N+1 short of either threshold")
 
 		// GIVEN a held version 1 with admins foo, bar and baz and a threshold of two
-		// AND version 2, signed in each way, one case each:
+		// AND version 2 with admins foo, qux and quux and a threshold of two
+		// AND version 2 signed in each way, one case each:
 		//   by foo alone,
 		//   by foo twice, with two keys of one identity,
-		//   by foo and by qux, an admin only in version 2,
-		//   by foo and by bar, whose key version 1 revokes
+		//   by foo and by qux (qux is not one of version 1's admins),
+		//   by foo and by bar, whose key version 1 revokes,
+		//   by foo and bar only (none of version 2's other admins)
 
 		// WHEN version 2 is offered
 
@@ -70,18 +94,34 @@ func TestRotating(t *testing.T) {
 		// AND version 1 stays held
 	})
 
-	t.Run("a version that does not move forward is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a version that does not move forward")
+	t.Run("only the next version, exactly, is accepted", func(t *testing.T) {
+		t.Skip("drafted: accepts only version N+1")
 
 		// GIVEN a held version 2
 		// AND, properly signed, one case each:
 		//   version 1,
-		//   a version 2 with different content
+		//   a version 2 with different content,
+		//   version 4, skipping version 3
 
 		// WHEN it is offered
 
-		// THEN it is refused
+		// THEN it is refused, naming the version expected
 		// AND version 2 stays held
+	})
+
+	t.Run("a holder that missed versions walks the chain one version at a time", func(t *testing.T) {
+		t.Skip("drafted: walks missed versions one at a time")
+
+		// GIVEN a held version 1
+		// AND versions 2, 3 and 4, versions 2 and 3 expired and version 4 not
+		// AND, one case each:
+		//   each version properly signed against the one before (version 4 is held),
+		//   version 3 signed by admins version 2 does not name (version 2 is held)
+
+		// WHEN versions 2, 3 and 4 are offered in turn
+
+		// THEN the held version is the one the case names
+		// AND in the second case the refusal names version 3
 	})
 }
 

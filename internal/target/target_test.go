@@ -127,14 +127,17 @@ func TestApprovals(t *testing.T) {
 	t.Run("an approved plan is consumed by one run", func(t *testing.T) {
 		t.Skip("drafted: lets an approved plan run once")
 
-		// GIVEN a plan foo whose approvals were consumed by run bar
-		// AND a second run baz of foo
+		// GIVEN a plan foo for a production environment, whose two approvals were consumed by run bar
+		// AND a second run baz of foo, with, one case each:
+		//   no new approval,
+		//   one new approval naming baz,
+		//   two new approvals by distinct people naming baz (accepted),
+		//   two new approvals naming another run qux
 
-		// WHEN a valid request from run baz to run a step of foo is handled
-		// AND, after it, the same with a new approval naming baz
+		// WHEN a valid request from baz to run a step of foo is handled
 
-		// THEN the first is refused, naming bar
-		// AND the second is accepted
+		// THEN only the third case is accepted
+		// AND each refusal names bar as the run that consumed foo's approvals
 	})
 }
 
@@ -151,6 +154,21 @@ func TestPlans(t *testing.T) {
 		// AND no step starts
 	})
 
+	t.Run("a plan expiring further beyond its first sighting than the tier allows is refused", func(t *testing.T) {
+		t.Skip("drafted: caps a plan's lifetime by the tier, from the host's own sighting")
+
+		// GIVEN an environment foo whose tier's longest plan lifetime is bar
+		// AND the host first records a plan baz for foo at the time qux
+		// AND baz expiring, one case each:
+		//   within bar of qux (accepted),
+		//   later than bar after qux, though baz states it was made recently
+
+		// WHEN a valid request to run a step of baz is handled
+
+		// THEN only the first is accepted
+		// AND the refusal names bar
+	})
+
 	t.Run("a step whose precondition no longer holds on the host is refused", func(t *testing.T) {
 		t.Skip("drafted: re-checks a step's precondition on the host before it runs")
 
@@ -165,8 +183,8 @@ func TestPlans(t *testing.T) {
 }
 
 func TestFreezing(t *testing.T) {
-	t.Run("a frozen environment refuses every request but a thaw", func(t *testing.T) {
-		t.Skip("drafted: refuses everything but a thaw while frozen")
+	t.Run("a frozen environment refuses every request but a thaw or an inspection", func(t *testing.T) {
+		t.Skip("drafted: refuses everything but thaw and inspect while frozen")
 
 		// GIVEN a host that received a signed freeze for environment foo
 		// AND valid requests in foo for each action, one case each
@@ -174,7 +192,8 @@ func TestFreezing(t *testing.T) {
 		// WHEN each is handled
 
 		// THEN all are refused, naming the freeze
-		// AND only a thaw, from a principal allowed to thaw, is accepted
+		// AND only a thaw, from a principal allowed to thaw, and an inspection,
+		// from a principal allowed to inspect, are accepted
 	})
 }
 
@@ -209,11 +228,26 @@ func TestResults(t *testing.T) {
 		t.Skip("drafted: reports recorded results to any controller that asks")
 
 		// GIVEN step foo of run bar finished on the host after the connection that started it closed
-		// AND a valid request for bar's results from a different machine
+		// AND a request for bar's results, signed by a principal allowed to inspect, from a different machine
 
 		// WHEN the request is handled
 
 		// THEN foo's signed result record is returned
+	})
+
+	t.Run("a request that reveals anything needs the inspect action", func(t *testing.T) {
+		t.Skip("drafted: requires inspect for every revealing request")
+
+		// GIVEN a principal foo allowed to apply in environment bar but not to inspect
+		// AND requests by foo, one case each:
+		//   for what the host runs, for planning,
+		//   for a run's results,
+		//   for status and drift
+
+		// WHEN each is handled
+
+		// THEN it is refused, naming inspect
+		// AND nothing is revealed
 	})
 
 	t.Run("a result is read from the host's record, not from the unit", func(t *testing.T) {

@@ -167,12 +167,23 @@ func TestExpiry(t *testing.T) {
 	t.Run("every plan carries an expiry", func(t *testing.T) {
 		t.Skip("drafted: gives every plan an expiry")
 
-		// GIVEN a spec foo
+		// GIVEN a spec foo declaring the plan lifetime baz for its environment
 		// AND a fake clock reading bar
 
 		// WHEN a plan is made from foo at bar
 
-		// THEN the plan expires at bar plus the configured lifetime
+		// THEN the plan expires at bar plus baz
+	})
+
+	t.Run("a lifetime longer than the tier allows is refused at planning", func(t *testing.T) {
+		t.Skip("drafted: refuses a plan lifetime beyond the tier's cap")
+
+		// GIVEN an environment foo whose tier's longest plan lifetime is bar
+		// AND a spec declaring for foo a lifetime baz, longer than bar
+
+		// WHEN a plan is made
+
+		// THEN it is refused, naming foo, bar and baz
 	})
 
 	t.Run("an expired plan reports that it has expired", func(t *testing.T) {
@@ -232,6 +243,17 @@ func TestRendering(t *testing.T) {
 
 		// THEN it shows bar and baz as separate arguments, unquoted and unjoined
 		// AND it shows qux as access foo needs beyond the sandbox
+	})
+
+	t.Run("the plan's expiry and any run an approval is for are shown", func(t *testing.T) {
+		t.Skip("drafted: shows the plan's expiry and the run being approved")
+
+		// GIVEN a plan foo expiring at bar
+		// AND an approval being made for the run baz
+
+		// WHEN foo is rendered for that approval
+
+		// THEN it shows bar and baz
 	})
 
 	t.Run("the environment is shown with its tier", func(t *testing.T) {

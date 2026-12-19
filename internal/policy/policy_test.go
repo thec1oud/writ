@@ -9,8 +9,9 @@ func TestAuthorising(t *testing.T) {
 		// GIVEN a trust root with no policy permitting principal foo anything
 		// AND an environment bar
 		// AND each action, one case each:
-		//   plan, approve, apply, resume, retry, skip, decide an unknown step,
-		//   open a gate, roll back, unlock, freeze, thaw, propose a trust root
+		//   inspect, plan, approve, apply, resume, retry, skip,
+		//   decide an unknown step, open a gate, roll back, unlock, freeze,
+		//   thaw, propose a trust root
 
 		// WHEN foo asks for the action in environment bar
 		// decision := policy.Authorise(root, request)
@@ -111,6 +112,17 @@ func TestApprovalsNeeded(t *testing.T) {
 		// WHEN the plan is checked
 
 		// THEN it is refused, naming bar and the rule
+	})
+
+	t.Run("a policy can restrict the access profiles an environment allows", func(t *testing.T) {
+		t.Skip("drafted: refuses a step whose profile the environment does not allow")
+
+		// GIVEN a policy allowing only the profile foo in environment bar
+		// AND a plan for bar with a step baz naming the profile qux
+
+		// WHEN the plan is checked
+
+		// THEN it is refused, naming baz and qux
 	})
 
 	t.Run("a policy can forbid env-mode secrets in an environment", func(t *testing.T) {

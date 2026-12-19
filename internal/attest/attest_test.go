@@ -29,6 +29,18 @@ func TestApproving(t *testing.T) {
 		// AND its type is writ's approval predicate type
 	})
 
+	t.Run("an approval may name the run it allows", func(t *testing.T) {
+		t.Skip("drafted: records the run an approval names")
+
+		// GIVEN a plan foo
+		// AND the run bar
+
+		// WHEN foo is approved for bar
+
+		// THEN the predicate names bar
+		// AND an approval of foo made without a run names none
+	})
+
 	t.Run("an approval without a reason is refused", func(t *testing.T) {
 		t.Skip("drafted: refuses an approval without a reason")
 

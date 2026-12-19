@@ -76,6 +76,34 @@ func TestApplying(t *testing.T) {
 	})
 }
 
+func TestTrustRoot(t *testing.T) {
+	t.Run("the controller plans and checks approvals only against a trust root verified from the pin", func(t *testing.T) {
+		t.Skip("drafted: uses only a trust root verified from the pin")
+
+		// GIVEN a deploying machine with version 1 of the trust root pinned
+		// AND the store holding versions 1 and 2, where version 2 is, one case each:
+		//   properly signed (planning uses version 2),
+		//   signed by admins version 1 does not name
+
+		// WHEN a plan is made
+
+		// THEN in the first case it is made against version 2
+		// AND in the second it is refused, naming version 2
+	})
+
+	t.Run("hosts are given the trust-root versions they lack", func(t *testing.T) {
+		t.Skip("drafted: brings hosts up to the verified trust root")
+
+		// GIVEN a controller holding verified versions 1 to 3
+		// AND a host foo reporting version 1
+
+		// WHEN a run reaches foo
+
+		// THEN foo is offered versions 2 and 3, in order, before any step
+		// AND a host reporting a version the controller cannot verify is reported, naming it
+	})
+}
+
 func TestBatching(t *testing.T) {
 	t.Run("per-target steps never run on more targets at once than the batch allows", func(t *testing.T) {
 		t.Skip("drafted: runs no more targets at once than the batch allows")

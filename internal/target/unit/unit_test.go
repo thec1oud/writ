@@ -3,18 +3,31 @@ package unit_test
 import "testing"
 
 func TestRunning(t *testing.T) {
-	t.Run("a step runs as a transient unit named writ-*", func(t *testing.T) {
-		t.Skip("drafted: runs a step as a writ-* transient unit")
+	t.Run("a step runs as an instance of its profile's template", func(t *testing.T) {
+		t.Skip("drafted: runs a step as an instance of its profile's template")
 
-		// GIVEN a host with systemd
+		// GIVEN a host with systemd and the profile baz installed
 		// units := testkit.Systemd(t)
-		// AND step foo of run bar
+		// AND step foo of run bar, naming baz
 
 		// WHEN foo is started
 		// err := units.Start(ctx, step)
 
-		// THEN a transient unit whose name starts with writ- runs it
-		// AND its name identifies bar and foo
+		// THEN an instance of baz's template runs it
+		// AND the instance's name identifies bar and foo
+		// AND no transient unit was created
+	})
+
+	t.Run("a step naming a profile the host does not have is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a step naming a profile the host lacks")
+
+		// GIVEN a host with the profile foo installed
+		// AND step bar naming the profile baz
+
+		// WHEN bar is started
+
+		// THEN it is refused, naming baz
+		// AND no unit starts
 	})
 
 	t.Run("a step goes on running after the session that started it ends", func(t *testing.T) {
@@ -28,28 +41,30 @@ func TestRunning(t *testing.T) {
 		// AND its result is recorded
 	})
 
-	t.Run("a step's unit is sandboxed by default", func(t *testing.T) {
-		t.Skip("drafted: sandboxes a step's unit by default")
+	t.Run("a step runs with exactly its profile's user, sandbox and access", func(t *testing.T) {
+		t.Skip("drafted: runs a step with exactly its profile's privileges")
 
-		// GIVEN step foo declaring no further access
+		// GIVEN the default profile foo
+		// AND a profile bar that adds the writable path baz and runs as the user qux
+		// AND a step naming each, one case each
 
-		// WHEN foo is started
+		// WHEN the step is started
 
-		// THEN its unit has each property, one case each:
-		//   NoNewPrivileges=yes, ProtectSystem=strict, PrivateTmp=yes,
-		//   DynamicUser=yes, LimitCORE=0
+		// THEN its unit has NoNewPrivileges=yes, ProtectSystem=strict,
+		// PrivateTmp=yes and LimitCORE=0, and the release directories read-only
+		// AND under foo it runs as a dynamic user and can write nothing outside its private paths
+		// AND under bar it runs as qux and can also write baz
 	})
 
-	t.Run("a step gets only the further access it declares", func(t *testing.T) {
-		t.Skip("drafted: grants a step only the access it declares")
+	t.Run("a step cannot change its unit's properties", func(t *testing.T) {
+		t.Skip("drafted: lets no step change its unit's properties")
 
-		// GIVEN step foo declaring the writable path bar
-		// AND the user baz
+		// GIVEN step foo of the profile bar, started as the deploy user baz
 
-		// WHEN foo is started
+		// WHEN baz asks systemd to set foo's unit's User= or ExecStart=
 
-		// THEN foo can write bar and nothing else outside its private paths
-		// AND it runs as baz rather than a dynamic user
+		// THEN systemd refuses it
+		// AND foo's unit keeps bar's properties
 	})
 
 	t.Run("an exec step runs its argument list directly, never through a shell", func(t *testing.T) {
@@ -108,8 +123,8 @@ func TestRestarting(t *testing.T) {
 }
 
 func TestUnitFiles(t *testing.T) {
-	t.Run("writ-target never writes a unit file or a drop-in", func(t *testing.T) {
-		t.Skip("drafted: never writes a unit file or a drop-in")
+	t.Run("writ-target never writes a unit file or a drop-in, nor creates a transient unit", func(t *testing.T) {
+		t.Skip("drafted: never writes a unit file or drop-in, nor creates a transient unit")
 
 		// GIVEN a host with systemd's unit directories watched
 		// AND a run of every built-in step kind and an exec step
@@ -117,5 +132,6 @@ func TestUnitFiles(t *testing.T) {
 		// WHEN the run finishes
 
 		// THEN no file was written under any systemd unit or drop-in directory
+		// AND systemd recorded no StartTransientUnit call from the deploy user
 	})
 }
