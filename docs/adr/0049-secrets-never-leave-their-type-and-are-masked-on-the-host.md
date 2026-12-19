@@ -112,8 +112,10 @@ Enforced, strongest first:
      Where the filesystem supports POSIX ACLs, the directory's default ACL
      grants the service's user read and nothing to its group or others.
      Otherwise the directory carries the service's group with the setgid bit,
-     and is used only if that group holds the service's user alone, as a
-     per-user group does. `writ-target` creates each file with mode `0640`,
+     and is used only if that group holds the service's user alone: a user
+     private group, which `useradd` creates for each user by default on
+     Debian and Ubuntu (`USERGROUPS_ENAB` in `login.defs(5)`). Membership can
+     change later, so `writ-target` checks it again before each write. `writ-target` creates each file with mode `0640`,
      which the ACL's mask needs, and checks the file's effective permissions
      after writing it. A host where neither holds refuses `file` mode for that
      service, and each host reports which it uses (`inspect`). An `exec` step
@@ -158,6 +160,10 @@ Enforced, strongest first:
 - **`file` mode through the service's group alone.** Rejected as the first
   choice: any other member of the group could read the file. It is the
   fallback where ACLs are missing, and only for a group of one.
+- **The group fallback for any group, with the plan marking it weaker.**
+  Rejected: "readable only by the service's user" would then depend on who
+  else an administrator put in a group, which writ neither chose nor
+  shows.
 - **`file` mode through ACLs alone.** Rejected: a host whose filesystem lacks
   them would lose the mode, though a per-user group gives the same guarantee.
 - **The controller masking again**, as ADR 0012 decided. Rejected: it holds no
