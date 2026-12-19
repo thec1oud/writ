@@ -166,6 +166,104 @@ func TestPlanning(t *testing.T) {
 	})
 }
 
+func TestGraph(t *testing.T) {
+	t.Run("an edge to a service's built-in step binds on the same target for a target step", func(t *testing.T) {
+		t.Skip("drafted: binds a target step's edge on the same target")
+
+		// GIVEN the service foo on targets bar and baz
+		// AND the target step qux, after foo:switch and before foo:activate
+
+		// WHEN the plan is made
+
+		// THEN on bar, qux comes after bar's switch and before bar's activate
+		// AND likewise on baz, independently of bar
+	})
+
+	t.Run("an edge to a service's built-in step is a barrier for a release step", func(t *testing.T) {
+		t.Skip("drafted: makes a release step's edge a barrier over every target")
+
+		// GIVEN the service foo on targets bar and baz, in batches of one
+		// AND the release step qux, after foo:install and before foo:switch
+
+		// WHEN the plan is made
+
+		// THEN qux comes after the install on both bar and baz
+		// AND before the switch on either
+	})
+
+	t.Run("an order the batches make impossible is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses an edge the batches make impossible")
+
+		// GIVEN the service foo on targets bar and baz, in batches of one
+		// AND the release step qux, after foo:switch and before foo:activate
+
+		// WHEN the plan is made
+
+		// THEN it is refused, naming qux's edges and the batches
+	})
+
+	t.Run("a cycle is refused, naming its edges", func(t *testing.T) {
+		t.Skip("drafted: refuses a cycle, naming its edges")
+
+		// GIVEN the steps foo, after bar, and bar, after foo
+
+		// WHEN the plan is made
+
+		// THEN it is refused, naming both edges
+	})
+
+	t.Run("a release step runs only when the plan changes a release it is tied to", func(t *testing.T) {
+		t.Skip("drafted: plans a release step only when a release it is tied to changes")
+
+		// GIVEN the services foo and bar, and the release step baz after foo:install
+		// AND, one case each:
+		//   foo's release changing (baz planned),
+		//   only bar's release changing,
+		//   no release changing
+
+		// WHEN the plan is made
+
+		// THEN baz is planned only in the first case
+	})
+
+	t.Run("a release step runs in its artifact's new release, installed on the runner too", func(t *testing.T) {
+		t.Skip("drafted: installs a release step's artifact on the runner without switching")
+
+		// GIVEN the service foo on targets with the role web
+		// AND the release step bar naming foo's artifact, whose runner role baz one target qux has
+
+		// WHEN the plan is made
+
+		// THEN qux receives and installs foo's new release
+		// AND nothing on qux switches or activates
+		// AND bar runs in that release's directory
+	})
+
+	t.Run("a runner role that is not exactly one target is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a runner role with no target or several")
+
+		// GIVEN the release step foo whose runner role is bar
+		// AND an environment where, one case each:
+		//   no target has bar,
+		//   two targets have bar
+
+		// WHEN the plan is made for that environment
+
+		// THEN it is refused, naming foo, bar and the targets found
+	})
+
+	t.Run("a secret with no source in the environment is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a secret the environment gives no source")
+
+		// GIVEN the secret foo, received by the service bar
+		// AND an environment baz that gives foo no source
+
+		// WHEN the plan is made for baz
+
+		// THEN it is refused, naming foo and baz
+	})
+}
+
 func TestExpiry(t *testing.T) {
 	t.Run("every plan carries an expiry", func(t *testing.T) {
 		t.Skip("drafted: gives every plan an expiry")
