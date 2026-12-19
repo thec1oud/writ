@@ -8,7 +8,9 @@
 ## Context
 
 ADR 0045 is restated here whole, with the additions break-glass makes
-(ADR 0051): one more part of the fixed schema, and one more action. ADR 0045
+(ADR 0051), one more part of the fixed schema and one more action, and with
+two more parts: the rules each artifact must meet, and how each host is
+reached. ADR 0045
 restated ADR 0022 with TUF's full rotation rule and the `inspect` action; its
 reasons are kept below.
 
@@ -42,6 +44,14 @@ whose keys may sign it and which kinds of key count is trust, so it belongs in
 this document; who may invoke it is policy, and needs an action of its own so
 that "who can break glass?" can be asked of the policy directly.
 
+ADR 0051 binds trust to an artifact's producer rather than to the plugin that
+fetched it, so the document holds, per environment and per artifact, what each
+must carry. And ADR 0050 has `writ init-target` pin each host's SSH host key so
+no connection trusts on first use, without saying where the pin is kept. Kept
+on each deploying machine, every machine would have to learn every key by
+itself, which is trust on first use again; kept here, every machine trusts the
+keys the admins signed.
+
 The rules themselves will grow. A product needs conditions (time windows,
 resource tags, change freezes, separation of duties) and answers to questions
 such as "can anyone approve production alone?".
@@ -74,9 +84,10 @@ such as "can anyone approve production alone?".
 - **A fixed, typed schema** for what identifies and verifies: policy admins and
   their threshold, signers and identities with their kinds (person, CI, agent),
   environments with their tiers (ADR 0039), hosts with their signing keys and
-  secret recipients (ADRs 0030, 0037), the `writ-release` identity that
+  secret recipients (ADRs 0030, 0037), and their pinned SSH host keys and
+  deploy user (ADR 0050), the `writ-release` identity that
   `writ-target` upgrades must carry (ADR 0050), the Sigstore trusted roots it
-  accepts and the builders and the verifier each is bound to per environment
+  accepts and, for each environment, the rule each artifact must meet
   (ADR 0051), the access profiles steps may use (ADR 0044), the longest plan
   lifetime each tier allows (ADR 0048), for each environment that allows
   break-glass its keys, the persons they belong to, whether TPM keys count and
@@ -84,8 +95,8 @@ such as "can anyone approve production alone?".
 - **Cedar policies** for who may do what: actions (**inspect**, plan, approve,
   apply, resume, retry, skip, decide an unknown step, open a gate, roll back,
   unlock, freeze, thaw, propose a new trust root, **break glass**), on which
-  environments and resources, under which conditions. `writ-target` evaluates them with
-  Cedar's official Go implementation.
+  environments and resources, under which conditions. `writ-target`
+  evaluates them with Cedar's official Go implementation.
 - **`inspect`** covers every request that reveals and changes nothing: what a
   target runs and reports for planning, a run's recorded results, and status
   and drift. Making a plan is the controller's work and is authorised there as
@@ -113,6 +124,10 @@ such as "can anyone approve production alone?".
 - `writ-target` carries the Cedar evaluator.
 
 ## Alternatives considered
+
+- **Pinned SSH host keys in each deploying machine's `known_hosts`.**
+  Rejected: each machine would trust each host the first time it connected,
+  the trust on first use ADR 0050 rules out.
 
 - **Break-glass as a condition on `apply`**, read from the request's context.
   Rejected: possible in Cedar, but "who can break glass?" would need every

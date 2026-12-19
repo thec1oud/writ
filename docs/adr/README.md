@@ -66,7 +66,7 @@ pull request that brings it, as the last change before merging, and its
 | [0048](0048-a-plans-lifetime-is-declared-and-capped-per-tier.md) | A plan's lifetime is declared in the spec and capped per tier by the trust root | Accepted |
 | [0049](0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md) | Secrets never reach a log, an argument, an error, a trace or a fixture; they are masked on the host, and encrypted at rest where the host can | Accepted |
 | [0050](0050-writ-target-over-a-hardened-ssh-forced-command.md) | `writ-target` runs on each host, reached only through a hardened SSH forced command, with no daemon | Accepted |
-| [0051](0051-break-glass-when-no-hosted-build-can-be-had.md) | Builders produce artifacts by digest, fixed verifiers on the host check them, and production requires Sigstore-signed provenance or a declared break-glass | Proposed |
+| [0051](0051-break-glass-when-no-hosted-build-can-be-had.md) | An artifact may come from anywhere and is trusted by its producer, checked on the host; production requires Sigstore-signed provenance or a declared break-glass | Proposed |
 | [0052](0052-trust-root-with-reading-and-break-glass-actions.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including reading and break-glass | Proposed |
 | [0053](0053-three-milestones-with-break-glass-in-the-first.md) | writ is built in three milestones; the first verifies provenance for production and has break-glass | Proposed |
 

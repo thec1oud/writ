@@ -179,7 +179,8 @@ the host's keys, the polkit rule, the profiles' templates, the service units, a
 forced command naming `writ-target` by its absolute path, and an sshd block
 for the deploy user that allows public keys only, no forwarding and no tunnels
 (`PermitTunnel no`: OpenSSH's `restrict` and `DisableForwarding` each missed
-tunnel forwarding before versions 10.4 to 10.6), and pins the host's SSH key.
+tunnel forwarding before versions 10.4 to 10.6), and reports the host's SSH
+key and deploy user for the admins to pin in the trust root.
 It judges OpenSSH by the distribution's package version, which carries
 backported fixes, not by the upstream version alone.
 `writ-target` accepts upgrades of itself only when signed by the `writ-release`
@@ -251,9 +252,9 @@ approve there, the author included; policy may require more, never fewer
 
 Each host holds a **trust root**: a versioned document with a fixed typed
 schema (policy admins and their threshold, signers, identities and their kinds,
-environments with their required tier, hosts with their keys, the
-`writ-release` identity, the Sigstore trusted roots it accepts, builders and
-the verifier each is bound to per environment, the access profiles steps may
+environments with their required tier, hosts with their keys, pinned SSH host
+key and deploy user, the `writ-release` identity, the Sigstore trusted roots it
+accepts, each environment's rule for each artifact, the access profiles steps may
 use, each tier's longest plan lifetime, the break-glass keys of the
 environments that allow it, revocations) and a set of **Cedar** policies for
 who may do what, reading (`inspect`) and break-glass (`break glass`) included.
@@ -360,32 +361,37 @@ waits or fails fast ([ADR 0026](adr/0026-leases-held-until-the-run-ends.md)).
 
 ### Artifacts: builders and verifiers
 
-**Builders** are plugins that produce an artifact named by its digest, by
-building it or by fetching it: a local build, an OCI registry (artifacts pushed
-with ORAS, signatures and provenance attached through the OCI 1.1 referrers
-API), object storage by digest, GitHub Releases. Each builder declares which
-verifier its artifacts need, with what parameters.
+**Builders** are plugins that resolve a reference to an artifact named by its
+digest, by building it or by fetching it from anywhere: an OCI registry
+(artifacts pushed with ORAS, signatures and provenance attached through the
+OCI 1.1 referrers API), a URL, a GitHub release, object storage, a file, or a
+build on the deploying machine. The builder and its reference are chosen for
+each plan, which holds the resulting digest. **The builder is transport**:
+nothing a host accepts depends on it, as a TUF client trusts no mirror. Its
+credentials are the deploying machine's own, named per registry in that
+machine's configuration (a credential helper), and never reach a plan, a
+journal or a host.
 
 **Verifiers** run on the host, and are a fixed, audited set built into
 `writ-target`: digest, Sigstore bundle, KMS or key signature, SSH signature,
-SLSA provenance. No plugin code ever runs in the host's trust path. The trust
-root binds each builder to a verifier per environment, so `local` and
-`development` can accept a developer-signed local build while production
-requires CI provenance.
+SLSA provenance. No plugin code ever runs in the host's trust path. **The trust
+root sets, for each environment and each artifact by name, what the artifact
+must carry**, so `local` and `development` can accept a developer-signed build
+while production requires CI provenance, and one artifact's producer cannot
+ship another's.
 
 A signature alone is never enough for production. In every `production`
-environment a builder's binding must require a **Sigstore bundle** whose
+environment each artifact's rule must require a **Sigstore bundle** whose
 certificate was issued to the named OIDC issuer, repository and owner (by
 their immutable identifiers as well as their names), workflow file and refs,
-on a hosted runner; **SLSA v1 provenance** in it whose subject
-is the artifact's digest, which names the commit, and whose external
-parameters are all ones the binding recognises; an **observer timestamp**,
-from the instance's transparency log (with a signed certificate timestamp)
-where it keeps one, or its timestamp authority where it does not (GitHub's
-instance for private repositories keeps no log); and the trust root's
-revocations. A trust root that binds a production builder any other way
-is refused. Verification is offline, against the Sigstore trusted roots the
-trust root pins.
+on a hosted runner; **SLSA v1 provenance** in it whose subject is the
+artifact's digest, which names the commit, and whose external parameters are
+all ones the rule recognises; an **observer timestamp**, from the instance's
+transparency log (with a signed certificate timestamp) where it keeps one, or
+its timestamp authority where it does not (GitHub's instance for private
+repositories keeps no log); and the trust root's revocations. A trust root
+whose rule for a production artifact asks less is refused. Verification is
+offline, against the Sigstore trusted roots the trust root pins.
 
 In an emergency the order is: a release already built; then a hosted build of a
 hotfix ref, before any merge; and only when no hosted build can be had,
