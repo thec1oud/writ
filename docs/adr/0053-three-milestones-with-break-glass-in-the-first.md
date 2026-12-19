@@ -1,6 +1,6 @@
 # ADR 0053 — writ is built in three milestones; the first verifies provenance for production and has break-glass
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 - **Supersedes:** [ADR 0042](0042-three-milestones-with-provenance-in-the-first.md)

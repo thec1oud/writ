@@ -56,19 +56,19 @@ pull request that brings it, as the last change before merging, and its
 | [0038](0038-writ-target-runs-unprivileged-and-steps-are-sandboxed.md) | `writ-target` runs unprivileged, steps run sandboxed, and releases are read-only to the services that use them | Superseded by 0044 |
 | [0039](0039-environments-carry-a-required-tier.md) | Every environment carries a required tier in the trust root, and approval defaults follow the tier | Accepted |
 | [0040](0040-a-signatures-time-comes-from-an-observer.md) | A signature's time comes from an observer, never from its signer | Accepted |
-| [0041](0041-builders-and-fixed-verifiers-provenance-for-production.md) | Builders produce artifacts by digest; fixed verifiers on the host check them, and production requires Sigstore-signed provenance | Accepted |
-| [0042](0042-three-milestones-with-provenance-in-the-first.md) | writ is built in three milestones, and the first verifies provenance for production | Accepted |
+| [0041](0041-builders-and-fixed-verifiers-provenance-for-production.md) | Builders produce artifacts by digest; fixed verifiers on the host check them, and production requires Sigstore-signed provenance | Superseded by 0051 |
+| [0042](0042-three-milestones-with-provenance-in-the-first.md) | writ is built in three milestones, and the first verifies provenance for production | Superseded by 0053 |
 | [0043](0043-pinned-tools-are-named-by-a-hash-of-their-pin.md) | Each pinned tool is installed under a name that carries a hash of its pin | Accepted |
 | [0044](0044-steps-run-as-instances-of-administrator-installed-templates.md) | `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them | Accepted |
-| [0045](0045-trust-root-rotated-as-tuf-roots-are-with-an-inspect-action.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including an action for reading | Accepted |
+| [0045](0045-trust-root-rotated-as-tuf-roots-are-with-an-inspect-action.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including an action for reading | Superseded by 0052 |
 | [0046](0046-approvals-are-signed-attestations-that-may-name-a-run.md) | Approvals and authorship are signed in-toto attestations over the plan hash, and an approval may name the run it allows | Accepted |
 | [0047](0047-the-controller-verifies-the-trust-root-from-a-pinned-version.md) | The controller keeps the trust root's versions in the store and verifies them from a version pinned at `writ init` | Accepted |
 | [0048](0048-a-plans-lifetime-is-declared-and-capped-per-tier.md) | A plan's lifetime is declared in the spec and capped per tier by the trust root | Accepted |
 | [0049](0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md) | Secrets never reach a log, an argument, an error, a trace or a fixture; they are masked on the host, and encrypted at rest where the host can | Accepted |
 | [0050](0050-writ-target-over-a-hardened-ssh-forced-command.md) | `writ-target` runs on each host, reached only through a hardened SSH forced command, with no daemon | Accepted |
-| [0051](0051-break-glass-when-no-hosted-build-can-be-had.md) | An artifact may come from anywhere and is trusted by its producer, checked on the host; production requires Sigstore-signed provenance or a declared break-glass | Proposed |
-| [0052](0052-trust-root-with-reading-and-break-glass-actions.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including reading and break-glass | Proposed |
-| [0053](0053-three-milestones-with-break-glass-in-the-first.md) | writ is built in three milestones; the first verifies provenance for production and has break-glass | Proposed |
+| [0051](0051-break-glass-when-no-hosted-build-can-be-had.md) | An artifact may come from anywhere and is trusted by its producer, checked on the host; production requires Sigstore-signed provenance or a declared break-glass | Accepted |
+| [0052](0052-trust-root-with-reading-and-break-glass-actions.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including reading and break-glass | Accepted |
+| [0053](0053-three-milestones-with-break-glass-in-the-first.md) | writ is built in three milestones; the first verifies provenance for production and has break-glass | Accepted |
 
 ## Writing one
 

@@ -1,6 +1,6 @@
 # ADR 0041 — Builders produce artifacts by digest; fixed verifiers on the host check them, and production requires Sigstore-signed provenance
 
-- **Status:** Accepted
+- **Status:** Superseded by 0051
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 - **Supersedes:** [ADR 0023](0023-builders-and-fixed-verifiers-on-the-host.md)

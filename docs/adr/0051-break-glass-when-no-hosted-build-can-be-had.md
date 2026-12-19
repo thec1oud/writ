@@ -1,6 +1,6 @@
 # ADR 0051 — An artifact may come from anywhere and is trusted by its producer, checked on the host; production requires Sigstore-signed provenance or a declared break-glass
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 - **Supersedes:** [ADR 0041](0041-builders-and-fixed-verifiers-provenance-for-production.md)

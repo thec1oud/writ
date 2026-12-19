@@ -1,6 +1,6 @@
 # ADR 0052 — Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including reading and break-glass
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 - **Supersedes:** [ADR 0045](0045-trust-root-rotated-as-tuf-roots-are-with-an-inspect-action.md)
