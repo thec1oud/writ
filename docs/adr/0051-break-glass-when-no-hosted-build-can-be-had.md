@@ -88,7 +88,7 @@ Sigstore bundle, KMS or key signature, SSH signature, and SLSA provenance
 predicates. No plugin code runs in the host's trust path. A new kind of
 verification is a release of `writ-target`.
 
-**The trust root binds each builder to a verifier, per environment** (ADR 0045),
+**The trust root binds each builder to a verifier, per environment** (ADR 0052),
 so `local` and `development` can accept a developer-signed local build while
 production requires CI provenance.
 
@@ -104,7 +104,9 @@ production builder otherwise is refused when loaded:
   - the **repository** and its **owner**, each by its immutable identifier as
     well as its name;
   - the **workflow file** and the **refs** that may produce it, each exact or a
-    prefix such as `refs/heads/hotfix/`, not any workflow in the repository
+    prefix below a namespace, such as `refs/heads/hotfix/`, never a whole
+    namespace such as `refs/heads/` or `refs/tags/`, and not any workflow in
+    the repository
     (TeamPCP's repointed action tags and `pull_request_target` abuse, 2026;
     tj-actions, 2025; Ultralytics, 2024);
   - a **hosted runner**, unless the binding explicitly allows self-hosted ones;
@@ -119,7 +121,7 @@ production builder otherwise is refused when loaded:
   certificates; otherwise an RFC 3161 timestamp from the instance's timestamp
   authority, as GitHub's instance issues. Which evidence is required is part
   of the binding;
-- the trust root's **revocations** (ADR 0045).
+- the trust root's **revocations** (ADR 0052).
 
 The refs a production binding names must be protected in the repository's own
 settings. No certificate proves it, so a host cannot check it: it is the
@@ -151,14 +153,19 @@ declared exception**, never as a binding:
   environment it is for, the commit, the digest of the source kept with it, and
   the reason. It is valid for that artifact in that environment only.
 - **The build comes from a commit**, never from uncommitted files. The commits
-  the build's repository may not hold yet are kept in the store as a git
-  bundle, so that what ran can be shown afterwards.
+  its remote does not hold yet are kept in the store as a git bundle, so that
+  what ran can be shown afterwards.
+- **The plan commits to it**: it names the break-glass statement by its
+  digest, so the plan's hash, and every approval of it, cover the exception. A
+  host accepts break-glass only for an artifact the approved plan marks so,
+  with exactly that statement; a statement brought to a plan approved without
+  one is refused.
 - **Everything else still applies**: a plan, its authorship and approvals, a
   reason, the journal, and the verification of the digest on every host. The
   plan shows the break-glass first, before any other difference.
-- **A Cedar action of its own, `break glass`**, checked against the signer and
-  against whoever applies the plan. It is for persons only; CI and AI agents
-  can never hold it.
+- **A Cedar action of its own, `break glass`** (ADR 0052), checked against the
+  person whose key signs and against whoever applies the plan. It is for
+  persons only; CI and AI agents can never hold it.
 - **`writ status` reports the environment as running an unverified build**
   until a release with provenance replaces it.
 - **`writ-target` itself is never installed or upgraded this way.**

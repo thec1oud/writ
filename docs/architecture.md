@@ -39,6 +39,7 @@ change as writ moves towards a full product.
 | **agent** | Always an **AI agent**, a principal. The program on a host is `writ-target`, never "the agent" |
 | **trust root** | The signed policy on each host that says whom to trust |
 | **access profile** | A template unit an administrator installed, fixing the user, sandbox and access of every step that names it |
+| **break-glass** | A declared, signed exception that deploys a local build to production when no hosted build can be had |
 | **tier** | What an environment is for: `production`, `staging`, `testing`, `development` (shared), `local` (one developer's own) or `other`, set only in the trust root |
 
 ## The failures it is designed against
@@ -253,12 +254,13 @@ schema (policy admins and their threshold, signers, identities and their kinds,
 environments with their required tier, hosts with their keys, the
 `writ-release` identity, the Sigstore trusted roots it accepts, builders and
 the verifier each is bound to per environment, the access profiles steps may
-use, each tier's longest plan lifetime, revocations) and a set of **Cedar**
-policies for who may do what, reading included (`inspect`). `writ init-target`
-installs the first version. Version N+1 must be signed by a threshold of
-version N's admins and by a threshold of its own, and be exactly N+1: the root
-rotation of The Update Framework
-([ADR 0045](adr/0045-trust-root-rotated-as-tuf-roots-are-with-an-inspect-action.md)).
+use, each tier's longest plan lifetime, the break-glass keys of the
+environments that allow it, revocations) and a set of **Cedar** policies for
+who may do what, reading (`inspect`) and break-glass (`break glass`) included.
+`writ init-target` installs the first version. Version N+1 must be signed by a
+threshold of version N's admins and by a threshold of its own, and be exactly
+N+1: the root rotation of The Update Framework
+([ADR 0052](adr/0052-trust-root-with-reading-and-break-glass-actions.md)).
 
 The controller needs the trust root too, to show tiers and `solo: true` and to
 check approvals before reaching a host. It keeps every version in the store and
@@ -390,9 +392,10 @@ hotfix ref, before any merge; and only when no hosted build can be had,
 **break-glass**, a declared exception that deploys a local build without
 provenance. It is off unless the trust root turns it on for an environment. It
 needs a signature by a key registered for this alone, a FIDO2 key with a touch
-and a PIN, or a TPM key where the admins allow one; a build from a commit, its
-unpushed commits kept in the store; a short-lived plan with the usual
-approvals; and a person, never CI or an AI agent. `writ status` reports the
+and a PIN, or a TPM key where the admins allow one, which the plan names so
+that its approvals cover it; a build from a commit, its unpushed commits kept
+in the store; a short-lived plan with the usual approvals; and a person, never
+CI or an AI agent. `writ status` reports the
 environment until a release with provenance replaces it. It proves who made the
 exception, not what was built. Sandboxed WebAssembly verifiers are on the road
 map ([ADR 0051](adr/0051-break-glass-when-no-hosted-build-can-be-had.md)).
@@ -502,7 +505,7 @@ would be attacked. The design answers in layers:
 
 ## Milestones
 
-([ADR 0042](adr/0042-three-milestones-with-provenance-in-the-first.md))
+([ADR 0053](adr/0053-three-milestones-with-break-glass-in-the-first.md))
 
 | Milestone | Holds | Proves |
 |---|---|---|
