@@ -39,7 +39,7 @@ func TestApprovalsNeeded(t *testing.T) {
 		t.Skip("drafted: production needs two distinct people, neither the author")
 
 		// GIVEN an environment foo of tier production
-		// AND a plan written by bar
+		// AND a plan whose authorship is signed by bar
 		// AND approvals, one case each:
 		//   baz alone,
 		//   baz and bar,
@@ -69,7 +69,7 @@ func TestApprovalsNeeded(t *testing.T) {
 		t.Skip("drafted: solo lets one person, the author included, approve production")
 
 		// GIVEN an environment foo of tier production, whose trust root sets solo: true
-		// AND a plan written and approved by bar alone
+		// AND a plan whose authorship is signed by bar, approved by bar alone
 
 		// WHEN the plan's approvals are counted for foo
 
@@ -82,7 +82,7 @@ func TestApprovalsNeeded(t *testing.T) {
 
 		// GIVEN an environment foo of each tier, one case each:
 		//   staging, testing, development, local, other
-		// AND a plan for foo written and approved by bar alone
+		// AND a plan for foo whose authorship is signed by bar, approved by bar alone
 		// AND bar may approve in foo
 
 		// WHEN the plan's approvals are counted for foo

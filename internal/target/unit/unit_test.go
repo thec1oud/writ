@@ -106,13 +106,26 @@ func TestRunning(t *testing.T) {
 		t.Skip("drafted: gives a step each secret only in its declared mode")
 
 		// GIVEN an exec step foo using the secret bar, in each mode, one case each:
-		//   credential, file, env
+		//   credential,
+		//   file, under a profile with the named user baz,
+		//   env
 
 		// WHEN foo is started
 
 		// THEN bar's value reaches foo in that mode
 		// AND never in its arguments
 		// AND in its environment only in env mode
+	})
+
+	t.Run("an exec step under a dynamic user cannot receive a file secret", func(t *testing.T) {
+		t.Skip("drafted: refuses a file secret for a step with a dynamic user")
+
+		// GIVEN an exec step foo under a profile with a dynamic user
+		// AND the secret bar in file mode
+
+		// WHEN the plan is made, and when foo is started
+
+		// THEN both refuse it, naming foo, bar and the profile
 	})
 }
 

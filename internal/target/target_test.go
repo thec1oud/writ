@@ -214,6 +214,21 @@ func TestFreezing(t *testing.T) {
 }
 
 func TestTrustRoot(t *testing.T) {
+	t.Run("a signed trust root version is accepted from any named principal, and refused from anyone else", func(t *testing.T) {
+		t.Skip("drafted: accepts a properly signed trust root from any named principal")
+
+		// GIVEN a host holding trust root version 1
+		// AND a properly signed version 2, delivered, one case each, by:
+		//   foo, a named principal allowed nothing but inspect (accepted),
+		//   bar, an AI agent, which may never propose a trust root (accepted),
+		//   baz, whom the trust root does not name
+
+		// WHEN each delivery is handled
+
+		// THEN only baz's is refused
+		// AND version 2 is held after an accepted delivery
+	})
+
 	t.Run("a new trust root is accepted by the rotation rules and replaces the old one whole", func(t *testing.T) {
 		t.Skip("drafted: replaces the trust root whole when a rotation is accepted")
 
