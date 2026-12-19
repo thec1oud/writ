@@ -1,6 +1,6 @@
 # ADR 0043 — Each pinned tool is installed under a name that carries a hash of its pin
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 
