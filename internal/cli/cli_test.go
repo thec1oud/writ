@@ -52,6 +52,23 @@ func TestPlanning(t *testing.T) {
 	})
 }
 
+func TestArtifacts(t *testing.T) {
+	t.Run("plan takes each artifact's source and records the digest it resolves to", func(t *testing.T) {
+		t.Skip("drafted: records the digest each artifact source resolves to")
+
+		// GIVEN a spec with the artifact foo
+		// AND, one case each, the source given for foo as:
+		//   an OCI reference with the tag bar,
+		//   a file baz,
+		//   a build on this machine
+
+		// WHEN writ plan runs with that source for foo
+
+		// THEN the plan holds the digest the source resolved to, and the source as given
+		// AND a later plan with the same tag resolves it again, never reusing an old digest
+	})
+}
+
 func TestApproving(t *testing.T) {
 	t.Run("approve shows the rendered plan and signs only after it is confirmed", func(t *testing.T) {
 		t.Skip("drafted: shows the rendered plan before signing it")

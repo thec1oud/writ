@@ -15,9 +15,10 @@ func TestLoading(t *testing.T) {
 		//   an environment with no tier,
 		//   an environment whose tier is not production, staging, testing,
 		//   development, local or other,
-		//   a production environment binding a builder to a key or digest verifier alone,
-		//   a production binding naming a whole ref namespace, refs/heads/ or refs/tags/, as a prefix,
-		//   a binding naming a Sigstore trusted root the document does not pin,
+		//   a production artifact whose rule asks for a key or digest alone,
+		//   a production rule naming a whole ref namespace, refs/heads/ or refs/tags/, as a prefix,
+		//   a rule naming a Sigstore trusted root the document does not pin,
+		//   a host without a pinned SSH host key or a deploy user,
 		//   a tier with no longest plan lifetime,
 		//   an environment allowing an access profile the document does not define
 
@@ -166,27 +167,41 @@ func TestRevoking(t *testing.T) {
 	})
 }
 
-func TestBindings(t *testing.T) {
-	t.Run("a builder resolves to the verifier the trust root binds it to in an environment", func(t *testing.T) {
-		t.Skip("drafted: resolves a builder to its bound verifier per environment")
+func TestRules(t *testing.T) {
+	t.Run("an artifact's rule is looked up by environment and artifact, never by builder", func(t *testing.T) {
+		t.Skip("drafted: looks up an artifact's rule by environment and name")
 
-		// GIVEN a trust root binding builder foo to verifier bar in environment
-		// baz, and to verifier qux in environment quux
+		// GIVEN a trust root giving the artifact foo the rule bar in environment
+		// baz, and the rule qux in environment quux
 
-		// WHEN foo's verifier is looked up for baz and for quux
+		// WHEN foo's rule is looked up for baz and for quux
 
-		// THEN they are bar and qux, with the parameters the trust root gives
+		// THEN they are bar and qux
+		// AND the lookup takes no builder
 	})
 
-	t.Run("a builder with no binding in an environment is refused there", func(t *testing.T) {
-		t.Skip("drafted: refuses a builder with no binding in the environment")
+	t.Run("an artifact with no rule in an environment is refused there", func(t *testing.T) {
+		t.Skip("drafted: finds no rule for an artifact the environment does not name")
 
-		// GIVEN a trust root binding builder foo in environment bar only
+		// GIVEN a trust root giving the artifact foo a rule in environment bar only
 		// AND an environment baz that the trust root names
 
-		// WHEN foo's verifier is looked up for environment baz
+		// WHEN foo's rule is looked up for baz
 
 		// THEN it is refused, naming foo and baz
+	})
+}
+
+func TestHosts(t *testing.T) {
+	t.Run("each host carries its pinned SSH host key and deploy user", func(t *testing.T) {
+		t.Skip("drafted: holds each host's SSH host key and deploy user")
+
+		// GIVEN a trust root naming the host foo with the SSH host key bar and the deploy user baz
+
+		// WHEN foo is looked up
+
+		// THEN its SSH host key is bar and its deploy user baz
+		// AND they change only through a rotation, like everything in the document
 	})
 }
 

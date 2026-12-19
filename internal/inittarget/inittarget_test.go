@@ -145,13 +145,13 @@ func TestInstalling(t *testing.T) {
 		// AND the first trust root is installed
 	})
 
-	t.Run("the host's SSH key is pinned, so no later connection trusts on first use", func(t *testing.T) {
-		t.Skip("drafted: pins the host's SSH key")
+	t.Run("the host's SSH key and deploy user are reported for the trust root, so no connection trusts on first use", func(t *testing.T) {
+		t.Skip("drafted: reports the host's SSH key and deploy user for the trust root")
 
 		// GIVEN a host foo whose SSH host key is bar
 
 		// WHEN init-target runs
 
-		// THEN bar is recorded as foo's pinned host key
+		// THEN bar and the deploy user are reported, for the admins to sign into the trust root
 	})
 }

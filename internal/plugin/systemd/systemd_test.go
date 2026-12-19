@@ -3,15 +3,15 @@ package systemd_test
 import "testing"
 
 func TestConnecting(t *testing.T) {
-	t.Run("a host is reached only when it presents its pinned host key", func(t *testing.T) {
-		t.Skip("drafted: reaches a host only with its pinned host key")
+	t.Run("a host is reached only when it presents the host key the trust root pins", func(t *testing.T) {
+		t.Skip("drafted: reaches a host only with the host key the trust root pins")
 
-		// GIVEN a host foo whose pinned host key is bar
+		// GIVEN a host foo whose host key in the trust root is bar
 		// sshd := testkit.SSHD(t)
 		// AND foo presenting, one case each:
 		//   bar (connects),
 		//   another key,
-		//   no pinned key at all for foo
+		//   a trust root holding no host key for foo
 
 		// WHEN the driver connects to foo
 

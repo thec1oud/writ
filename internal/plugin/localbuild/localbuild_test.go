@@ -39,14 +39,16 @@ func TestBuilding(t *testing.T) {
 		// AND no artifact is reported
 	})
 
-	t.Run("the builder declares the verifier its artifacts need", func(t *testing.T) {
-		t.Skip("drafted: declares the verifier its artifacts need")
+	t.Run("the builder reports what it made and never chooses how it is checked", func(t *testing.T) {
+		t.Skip("drafted: reports the artifact and what it carries, choosing no check")
 
 		// GIVEN the local builder configured to sign with the key foo
+		// AND a build command bar
 
-		// WHEN it is asked for its verification
+		// WHEN the build runs
 
-		// THEN it names the key verifier with foo's public key
+		// THEN it reports the artifact's digest and foo's signature over it
+		// AND nothing in what it returns names a verifier or a rule
 	})
 }
 
