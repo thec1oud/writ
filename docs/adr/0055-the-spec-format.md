@@ -8,8 +8,8 @@
 
 ADR 0033 makes the spec strict YAML validated against a schema generated from
 Go types, but no record says what a spec holds. Every other part of writ reads
-it: the planner (ADR 0020), the step model (ADR 0027), secrets (ADRs 0030,
-0049), plan lifetimes (ADR 0048), access profiles (ADR 0044) and artifacts
+it: the planner (ADR 0020), the step model (ADR 0056), secrets (ADRs 0030,
+0049), plan lifetimes (ADR 0048), access profiles (ADR 0057) and artifacts
 (ADR 0051). Its format is a public contract, published to editors, and once
 specs exist in other people's repositories every change to it is theirs to
 make.
@@ -22,10 +22,10 @@ the old release's directory, and let batches and ordering contradict each
 other. The decision below closes each.
 
 Precedents it follows: GitHub Actions orders jobs as a graph with `needs`;
-Capistrano runs tasks before and after named stages of a deploy, runs
-migrations once the code is in place and before it goes live, and tells a
-release's own directory from `current`; Ansible takes rolling batch sizes as a
-list and a failure limit; and GitHub's security guide warns against
+Capistrano runs tasks before and after named stages of its deploy flow, and
+capistrano-rails runs `deploy:migrate` after `deploy:updated`, within the new
+`release_path` rather than `current_path`; Ansible takes rolling batch sizes as
+a list and a failure limit; and GitHub's security guide warns against
 substituting values into the text of a command.
 
 ## Decision
@@ -55,14 +55,14 @@ version that is refused if unknown, and naming its `application`. It holds:
   check (HTTP, TCP or a command, with an interval and a timeout). The planner
   expands each service into the built-in steps receive, install, switch,
   activate and check for every target, and plans none of them for a target
-  already running the release (ADR 0027).
+  already running the release (ADR 0056).
 - **`steps`**: `exec` steps, each with `run` (an argument list, never a shell
-  string), `scope` (`target` with `roles`, or `release` with a `runner`
-  role, which exactly one target of each environment must have, so the same
-  spec serves every environment), a `profile` (ADR 0044), `check`, `rerun`
-  (`safe` or `unsafe`), `undo` (`none` or a command), a `timeout`,
-  `skippable`, plain `env` values shown in the plan, and the secrets it
-  receives.
+  string), `scope` (`target` with `roles`, or `release` with a `runner`: a
+  role, which exactly one target of the environment must have, or a target,
+  which must exist there; a role lets one spec serve every environment), a
+  `profile` (ADR 0057), `check`, `rerun` (`safe` or `unsafe`), `undo` (`none`
+  or a command), a `timeout`, `skippable`, plain `env` values shown in the
+  plan, and the secrets it receives.
 - **`environments`**: each names its targets, as the trust root names its
   hosts, with only how to reach them (`address`, `port`); its plan lifetime
   (ADR 0048); its batches (`sizes`, a list whose last entry repeats, as
@@ -79,29 +79,28 @@ unknown built-in steps and cycles, including a barrier that would need a later
 batch to finish before an earlier one, are refused at planning, naming the
 edge. Nodes the graph leaves unordered may run at once, within the batches.
 
-**Batches apply to switch, activate and check.** Receive and install change
-nothing a service runs, so every target gets them first.
+**Batches apply to switch, activate and check**, and each step has a timeout
+(ADR 0056).
 
 **A release-scoped step runs when the plan changes a release** of a service it
 has an edge to, or of any service if it has none.
 
 **A node that runs a release's own program names it with `artifact`** and runs
-in that release's directory, never in `current`, which before the switch still
-holds the old release. Relative paths in `run`, `check` and a health command
-name the new release's files, and are refused without `artifact`. For a
-release-scoped step the planner installs that release on the runner too,
-without switching or activating anything there. On a host, a service's
+in that release's directory, never in `current` (ADR 0056). Relative paths in
+`run`, `check` and a health command name the new release's files, and are
+refused without `artifact`. On a host, a service's
 releases live in `<root>/<application>/<service>/releases/<digest>`, with
 `current` beside them, and `<root>` set by `writ init-target`, which installs
 the units that read them.
 
 **Each consumer says how it receives a secret**: as a credential with a name,
-a file at a relative path, or an environment variable with a name; one that
+a file at a path relative to the service's secret directory, or an
+environment variable with a name; one that
 says nothing receives a credential named after the secret (ADR 0049).
 
 **What decides trust is not in the spec**: tiers, artifact rules, access
 profiles' definitions, break-glass, host keys and the deploy user belong to
-the trust root (ADRs 0039, 0044, 0051, 0052).
+the trust root (ADRs 0039, 0051, 0052, 0057).
 
 **Plugin fields live under `with`**, validated by the plugin's schema fragment
 (ADR 0033), so a plugin can never add to or change writ's own fields.
@@ -120,7 +119,7 @@ the spec's own directory.
 - The planner, not the user, writes the steps every deploy needs, and the
   user's own steps attach to them by name.
 - Migrations that the old release must survive follow expand-and-contract
-  (ADR 0027), now expressible: install, migrate, switch.
+  (ADR 0056), now expressible: install, migrate, switch.
 - A spec cannot weaken what a host trusts; everything that could is signed by
   the admins instead.
 - Gates (v0.2) will need a kind of step: `writ: 1` versions the format, so a

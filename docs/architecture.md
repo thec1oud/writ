@@ -31,7 +31,7 @@ change as writ moves towards a full product.
 
 | Term | Means |
 |---|---|
-| **spec** | The YAML a person writes: application, artifacts, environments, targets, steps, secrets by reference |
+| **spec** | The YAML a person writes: application, inputs, artifacts, secrets by reference, services, steps, and environments with their targets |
 | **plan** | What the planner makes from a spec and what targets report: a graph of steps, named by its hash |
 | **run** | One execution of one approved plan |
 | **controller** | The code that plans, holds leases, orders steps and writes the journal |
@@ -95,7 +95,7 @@ does not trust the machine that sent it work.
 10. **Nothing on the host runs with more privilege than it needs**:
     `writ-target` is unprivileged, steps run as instances of templates an
     administrator installed, releases are read-only to their services
-    (ADR 0044).
+    (ADR 0057).
 
 ## The shape
 
@@ -160,18 +160,18 @@ request it:
 
 It runs as an **unprivileged deploy user**. Each access profile is a template
 unit an administrator installed, fixing the user, sandbox and access of every
-step that uses it. Built-in steps (receive, install, switch, restart, check)
+step that uses it. Built-in steps (receive, install, switch, activate, check)
 run under a built-in profile as the deploy user, which may write releases;
 `exec` steps can never name it. A polkit rule lets the deploy user start and
-stop instances of those templates and start, stop and restart the services the
-trust root names, and, on systemd 256 or later, have systemd encrypt
-credentials; nothing else: no other verb, no unit files and no transient units,
-since polkit cannot see a transient unit's properties and the grant would be
-root. writ never writes unit files: templates, services and the paths they
-read are installed by an administrator. Releases are read-only to the services
-that run them, archives are extracted without leaving the release directory,
-and a release's digest is checked again before every switch
-([ADR 0044](adr/0044-steps-run-as-instances-of-administrator-installed-templates.md)).
+stop instances of those templates and start, stop, restart and reload the
+services the trust root names, and, on systemd 256 or later, have systemd
+encrypt credentials; nothing else: no other verb, no unit files and no
+transient units, since polkit cannot see a transient unit's properties and the
+grant would be root. writ never writes unit files: templates, services and the
+paths they read are installed by an administrator. Releases are read-only to
+the services that run them, archives are extracted without leaving the release
+directory, and a release's digest is checked again before every switch ([ADR
+0057](adr/0057-steps-run-as-instances-of-templates-services-reloaded-or-restarted.md)).
 
 `writ init-target`, run by an administrator, verifies `writ-target` against
 writ's release signature and provenance, installs it with the first trust root,
@@ -198,6 +198,17 @@ own schema fragments through the plugin protocol. The same schema gives editors
 completion and validation, and the reference documentation is generated from it
 ([ADR 0033](adr/0033-spec-is-strict-yaml-with-a-generated-schema.md)).
 
+A spec declares **services**, which the planner expands into the built-in steps
+every deploy needs; **steps** of the user's own; and **environments**, each
+naming its targets, as the trust root names its hosts, with how to reach them,
+its batches and plan lifetime, and where its secrets come from. Steps and
+services form one graph, ordered by `before` and `after`, which may name one
+built-in step of a service, such as `shop:install`, so a migration can run
+between install and switch. **Inputs** are typed and enter only as whole
+structured items, never templated into a command. The build to deploy is
+chosen per plan. Nothing that decides trust is in a spec
+([ADR 0055](adr/0055-the-spec-format.md)).
+
 ### Plans
 
 The planner compares the spec with what each target reports and produces a
@@ -206,8 +217,8 @@ serialisation (RFC 8785) of a versioned plan format holding:
 
 - the spec's digest, and the inputs, with secrets by reference only;
 - the artifacts' digests and the set of targets;
-- the step graph, each step with its parameters, its check, its rerun rule and
-  its undo;
+- the step graph, each step with its parameters, its check, its rerun rule, its
+  undo and its timeout;
 - **each step's precondition**, as an assertion about the target ("foo runs
   release X");
 - the hash of the plan's own rollback plan, from the second milestone;
@@ -282,24 +293,31 @@ host ([ADR 0039](adr/0039-environments-carry-a-required-tier.md)).
 
 ### Steps
 
-Every step has a precondition, an action, a check, a rerun rule and an undo
-([ADR 0027](adr/0027-step-model.md)).
+Every step has a precondition, an action, a check, a rerun rule, an undo and a
+timeout; a step that outlives its timeout counts as interrupted
+([ADR 0056](adr/0056-step-model-with-activation-and-timeouts.md)).
 
 - **Built-in kinds**, whose idempotency writ tests: receive and verify an
   artifact; install it to `releases/<digest>`; switch `current` by an atomic
-  symlink rename; restart a unit, done only when the unit is active with a start
-  time after the switch and its health check passes; check over HTTP, TCP or a
-  command.
+  symlink rename; **activate** the service by restart, done only when each
+  unit is active with a start time after the switch and its health check
+  passes, by reload, done when the reload writ started after the switch
+  succeeded and the health check passes, or not at all, for a release with no
+  process; check over HTTP, TCP or a command.
 - **`exec` steps** run a user's command, as an argument list, never through a
-  shell string, under the access profile they name (ADR 0044). Each declares
-  its check and `rerun: safe | unsafe`. Policy can forbid them in an
-  environment or require more approvals for them.
-- **Rollout batches:** per-target steps run in the batches the plan declares,
-  with a pause between them and a number of failures that halts the run.
+  shell string, under the access profile they name (ADR 0057). Each declares
+  its check, `rerun: safe | unsafe`, undo and timeout. One that names an
+  artifact runs in that release's own directory, not `current`. Policy can
+  forbid them in an environment or require more approvals for them.
+- **Rollout batches:** switch, activation and check run in the batches the
+  plan declares, the first of which can be a single target, with a pause
+  between them and a number of failures that halts the run; every target
+  receives and installs first.
 - **Scope:** once per target, or once per release. A release-scoped step runs
   on the target or target role the spec names as its **runner**, through
-  `writ-target`, under the lease epoch. A dedicated job host is a target with
-  that role.
+  `writ-target`, under the lease epoch; a role must name exactly one target. A
+  dedicated job host is a target with that role, and receives the release the
+  step runs from without switching to it.
 - **Resuming** after an interruption: a step whose check passes is done; a
   safe one runs again; an unsafe one whose check fails becomes **unknown** and
   the run stops for a person's decision, recorded with a reason.
@@ -312,14 +330,14 @@ enforced.
 
 ### Rollback
 
-**Rollback is a plan that deploys the previous release's digests.** The
-forward plan carries the hash of its rollback plan, so one approval covers
-both, and a rollback in an incident runs a plan that was already approved. On
-each target, if the check after a switch fails, writ switches back and restarts
+**Rollback is a plan that deploys the previous release's digests.** The forward
+plan carries the hash of its rollback plan, so one approval covers both, and a
+rollback in an incident runs a plan that was already approved. On each target,
+if the check after a switch fails, writ switches back and activates again
 automatically, and journals it. A rollback plan's preconditions include that
-its forward release is still the one running, so it cannot later be replayed
-as a downgrade. A release-scoped step declares `undo: none` or an undo `exec`
-step ([ADR 0028](adr/0028-rollback-is-a-pre-approved-release-plan.md)).
+its forward release is still the one running, so it cannot later be replayed as
+a downgrade. A release-scoped step declares `undo: none` or an undo `exec` step
+([ADR 0028](adr/0028-rollback-is-a-pre-approved-release-plan.md)).
 
 ### Control during a run
 
@@ -504,7 +522,7 @@ would be attacked. The design answers in layers:
 | An author approving their own plan | Authorship is a signed attestation, and production does not count the author's approval (ADR 0046) |
 | Replay and downgrade | Approved plans run once; nonces; rollback valid only while its release runs (ADRs 0028, 0037) |
 | A prompt-injected AI agent | Cannot approve, thaw, unlock or apply unapproved work to production, enforced on the host (ADR 0031) |
-| A malicious or buggy step | Run under an administrator-installed profile, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0027, 0044) |
+| A malicious or buggy step | Run under an administrator-installed profile, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0056, 0057) |
 | History rewritten | Chained, signed events on write-once storage (ADR 0032) |
 | SSH itself | Forced command by absolute path, every forwarding and tunnels disabled, public keys only, OpenSSH fixes checked by distribution package version, pinned host keys (ADR 0050) |
 | Parser and display tricks | Strict decoders, canonical bytes signed, invisible characters refused (ADRs 0020, 0033) |

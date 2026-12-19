@@ -71,6 +71,8 @@ pull request that brings it, as the last change before merging, and its
 | [0053](0053-three-milestones-with-break-glass-in-the-first.md) | writ is built in three milestones; the first verifies provenance for production and has break-glass | Accepted |
 | [0054](0054-libraries-for-specs-and-canonical-json.md) | The standard library canonicalizes and decodes JSON; go.yaml.in/yaml/v4, santhosh-tekuri/jsonschema and invopop/jsonschema read and check specs | Proposed |
 | [0055](0055-the-spec-format.md) | The spec declares services, steps as a graph, and environments; trust stays in the trust root | Proposed |
+| [0056](0056-step-model-with-activation-and-timeouts.md) | Steps are built-in kinds or declared `exec` steps, each with a timeout; services are activated by restart, reload or not at all; an interrupted unsafe step becomes unknown; release steps run on a named runner | Proposed |
+| [0057](0057-steps-run-as-instances-of-templates-services-reloaded-or-restarted.md) | `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them | Proposed |
 
 ## Writing one
 
