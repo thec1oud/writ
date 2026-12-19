@@ -114,7 +114,8 @@ func TestDelivering(t *testing.T) {
 		// AND, one case each:
 		//   a directory whose default ACL grants foo's user read (delivered),
 		//   a file that ends up with its ACL masked, so foo's user cannot read it,
-		//   no ACL support and foo's group holding a second user baz (refused)
+		//   no ACL support and foo's group holding a second user baz (refused),
+		//   no ACL support and foo's group of one, which gained baz after init-target ran (refused)
 
 		// WHEN bar is delivered
 
