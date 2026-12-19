@@ -56,6 +56,30 @@ func TestRunning(t *testing.T) {
 		// AND under bar it runs as qux and can also write baz
 	})
 
+	t.Run("built-in steps run under the built-in profile, as the deploy user", func(t *testing.T) {
+		t.Skip("drafted: runs built-in steps as the deploy user under the built-in profile")
+
+		// GIVEN the deploy user foo
+		// AND each built-in step kind, one case each:
+		//   receive, install, switch, restart, check
+
+		// WHEN the step is started
+
+		// THEN it runs as an instance of the built-in profile's template, as foo
+		// AND only an install or a switch may write the release directories or current
+	})
+
+	t.Run("an exec step naming the built-in profile is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses an exec step naming the built-in profile")
+
+		// GIVEN an exec step foo naming the built-in profile
+
+		// WHEN foo is started
+
+		// THEN it is refused, naming foo
+		// AND no unit starts
+	})
+
 	t.Run("a step cannot change its unit's properties", func(t *testing.T) {
 		t.Skip("drafted: lets no step change its unit's properties")
 

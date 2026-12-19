@@ -84,7 +84,8 @@ func TestDelivering(t *testing.T) {
 		//   io.systemd.Credentials.Encrypt, loaded with LoadCredentialEncrypted=,
 		//   credential, on systemd 255: a file only the deploy user can read,
 		//   loaded with LoadCredential=,
-		//   file: a file readable only by bar's user,
+		//   file, on a filesystem with ACLs: a file the directory's default ACL lets bar's user alone read,
+		//   file, without ACLs: a file in a setgid directory of bar's group, which holds bar's user alone,
 		//   env: an EnvironmentFile with mode 0600
 
 		// WHEN foo is delivered
@@ -92,6 +93,34 @@ func TestDelivering(t *testing.T) {
 		// THEN bar can read foo's value in that mode, from $CREDENTIALS_DIRECTORY for credentials
 		// AND no other user can, apart from the deploy user for an unencrypted credential file
 		// AND the value is never in a process's arguments
+	})
+
+	t.Run("a new secret reaches a service without any change to its unit", func(t *testing.T) {
+		t.Skip("drafted: adds a credential by writing into the service's directory")
+
+		// GIVEN a service foo whose unit loads its credentials directory whole
+		// AND a plan delivering the new secret bar to foo
+
+		// WHEN bar is delivered and foo restarted
+
+		// THEN foo reads bar from $CREDENTIALS_DIRECTORY under the directory's ID and bar's name
+		// AND no unit file was written
+	})
+
+	t.Run("a file secret is never left readable by anyone but the service's user and the deploy user", func(t *testing.T) {
+		t.Skip("drafted: checks a file secret's effective permissions after writing it")
+
+		// GIVEN a service foo and the secret bar in file mode
+		// AND, one case each:
+		//   a directory whose default ACL grants foo's user read (delivered),
+		//   a file that ends up with its ACL masked, so foo's user cannot read it,
+		//   no ACL support and foo's group holding a second user baz (refused)
+
+		// WHEN bar is delivered
+
+		// THEN only the first case delivers
+		// AND each refusal names the permissions found
+		// AND no file is left behind
 	})
 
 	t.Run("a credential not encrypted at rest is reported, so the plan can mark it", func(t *testing.T) {

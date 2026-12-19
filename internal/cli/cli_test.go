@@ -38,6 +38,20 @@ func TestInputs(t *testing.T) {
 	})
 }
 
+func TestPlanning(t *testing.T) {
+	t.Run("plan signs the new plan's authorship with the person's own key", func(t *testing.T) {
+		t.Skip("drafted: signs authorship when a plan is made")
+
+		// GIVEN a person foo with a key in their SSH agent
+		// AND a spec bar
+
+		// WHEN writ plan runs for bar
+
+		// THEN the stored plan carries an authorship attestation signed by foo
+		// AND without a usable key, plan stores nothing and says why
+	})
+}
+
 func TestApproving(t *testing.T) {
 	t.Run("approve shows the rendered plan and signs only after it is confirmed", func(t *testing.T) {
 		t.Skip("drafted: shows the rendered plan before signing it")

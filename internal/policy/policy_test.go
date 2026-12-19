@@ -52,6 +52,19 @@ func TestApprovalsNeeded(t *testing.T) {
 		// AND each refusal names how many distinct approvals are still needed
 	})
 
+	t.Run("the author is whoever signed the plan's authorship, whatever the plan claims", func(t *testing.T) {
+		t.Skip("drafted: takes the author from the authorship signature")
+
+		// GIVEN an environment foo of tier production
+		// AND a plan whose authorship is signed by bar, and whose bytes name baz as author
+		// AND approvals by bar and by qux
+
+		// WHEN the plan's approvals are counted for foo
+
+		// THEN bar's approval does not count
+		// AND the plan is refused, one distinct approval short
+	})
+
 	t.Run("solo: true lets one person approve production, the author included", func(t *testing.T) {
 		t.Skip("drafted: solo lets one person, the author included, approve production")
 

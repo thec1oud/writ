@@ -53,6 +53,31 @@ func TestApproving(t *testing.T) {
 	})
 }
 
+func TestAuthoring(t *testing.T) {
+	t.Run("a plan's authorship is signed over its hash by the principal who made it", func(t *testing.T) {
+		t.Skip("drafted: signs a plan's authorship over its hash")
+
+		// GIVEN the stored bytes of a plan foo
+		// AND the principal bar making it
+
+		// WHEN foo's authorship is signed by bar
+		// authorship, err := attest.Author(ctx, planBytes, signer)
+
+		// THEN it is an in-toto Statement whose subject is foo's hash, computed in the test
+		// AND its predicate type is writ's authorship type, not the approval type
+	})
+
+	t.Run("an authorship attestation is never accepted as an approval", func(t *testing.T) {
+		t.Skip("drafted: never counts authorship as an approval")
+
+		// GIVEN the authorship attestation foo of a plan bar
+
+		// WHEN foo is verified as an approval of bar
+
+		// THEN it is refused, naming the predicate type found
+	})
+}
+
 func TestVerifyingEnvelopes(t *testing.T) {
 	t.Run("an envelope altered after signing is refused", func(t *testing.T) {
 		t.Skip("drafted: refuses an envelope altered after signing")

@@ -134,7 +134,8 @@ func TestPlanning(t *testing.T) {
 		// GIVEN each step foo, one case each:
 		//   an exec step with no check,
 		//   an exec step with no rerun rule,
-		//   a release-scoped step declaring neither undo: none nor an undo step
+		//   a release-scoped step declaring neither undo: none nor an undo step,
+		//   an exec step naming the built-in profile
 
 		// WHEN the plan is made
 
@@ -255,6 +256,16 @@ func TestRendering(t *testing.T) {
 		// WHEN foo is rendered for that approval
 
 		// THEN it shows bar and baz
+	})
+
+	t.Run("the plan's author is shown, as its authorship attestation names them", func(t *testing.T) {
+		t.Skip("drafted: shows the author from the authorship attestation")
+
+		// GIVEN a plan foo whose authorship is signed by bar
+
+		// WHEN foo is rendered
+
+		// THEN it shows bar as the author
 	})
 
 	t.Run("the environment is shown with its tier", func(t *testing.T) {

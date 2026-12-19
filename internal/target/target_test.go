@@ -113,6 +113,22 @@ func TestApprovals(t *testing.T) {
 		// THEN it is refused, naming how many approvals are missing
 	})
 
+	t.Run("a plan without exactly one valid authorship attestation is refused", func(t *testing.T) {
+		t.Skip("drafted: requires one valid authorship attestation on the host")
+
+		// GIVEN a plan foo for environment bar, with its approvals
+		// AND, one case each:
+		//   no authorship attestation,
+		//   two authorship attestations by different principals,
+		//   an authorship attestation by baz, whom policy does not allow to plan in bar,
+		//   an authorship attestation over another plan's hash
+
+		// WHEN a valid request to run a step of foo is handled
+
+		// THEN it is refused, naming the authorship problem
+		// AND no step starts
+	})
+
 	t.Run("the host hashes the plan itself and accepts approvals of that hash only", func(t *testing.T) {
 		t.Skip("drafted: hashes the plan on the host and checks approvals against it")
 

@@ -80,6 +80,33 @@ func TestInstalling(t *testing.T) {
 		// AND the list of units the deploy user may manage is a file only root can write
 	})
 
+	t.Run("the built-in profile is installed on every host", func(t *testing.T) {
+		t.Skip("drafted: installs the built-in profile")
+
+		// GIVEN a host foo and the deploy user bar
+
+		// WHEN init-target runs
+
+		// THEN a template for the built-in profile is installed, running as bar
+		// AND it may write the release directories and current, and nothing else outside its private paths
+	})
+
+	t.Run("each service gets a credentials directory its unit loads whole, and a directory for file secrets", func(t *testing.T) {
+		t.Skip("drafted: installs per-service credential and file directories")
+
+		// GIVEN a trust root naming the service foo, run by the user bar
+		// AND, one case each:
+		//   a filesystem with ACLs,
+		//   a filesystem without ACLs and a group of bar alone,
+		//   a filesystem without ACLs and a group shared with another user
+
+		// WHEN init-target runs
+
+		// THEN foo's unit loads a credentials directory owned by the deploy user
+		// AND the file directory carries a default ACL for bar in the first case,
+		// the setgid group in the second, and file mode is reported unavailable in the third
+	})
+
 	t.Run("the deploy key's line forces writ-target by its absolute path with every forwarding disabled", func(t *testing.T) {
 		t.Skip("drafted: installs the forced-command key line exactly")
 
