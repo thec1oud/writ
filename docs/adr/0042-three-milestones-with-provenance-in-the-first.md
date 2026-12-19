@@ -33,8 +33,8 @@ with Sigstore: CI signs it, and the host only verifies.
 - The spec, the planner and the plan hash, with preconditions.
 - The controller in-process behind the API.
 - The local store, with the journal and leases.
-- Approvals and requests signed with SSH keys, FIDO2 keys included
-  (ADRs 0037, 0046).
+- Approvals, plan authorship and requests signed with SSH keys, FIDO2 keys
+  included (ADRs 0037, 0046).
 - The trust root with Cedar policies (an `inspect` action included),
   rotation as TUF rotates its root, expiry, revocation judged by observer
   time, environment tiers and plan lifetime caps; the controller verifying it

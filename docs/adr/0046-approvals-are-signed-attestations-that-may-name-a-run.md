@@ -66,8 +66,8 @@ opens, and **optionally the run it allows**.
   characters and refusing bidirectional and invisible characters, and shows it
   as a difference from what the targets run now, with each `exec` command
   verbatim, each artifact's provenance (repository, workflow, commit), each
-  environment's tier, the plan's author, and the run an approval names. An approver on a second
-  device can recompute the hash independently.
+  environment's tier, the plan's author, and the run an approval names. An
+  approver on a second device can recompute the hash independently.
 
 ## Consequences
 

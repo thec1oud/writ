@@ -87,10 +87,12 @@ Enforced, strongest first:
    declares**, read and decrypted on the host (ADR 0030), and never as an
    argument in any mode:
    - `credential`, the default: a systemd credential, which the program reads
-     from `$CREDENTIALS_DIRECTORY`. Each service, and each step instance, has
-     one credentials directory that `writ init-target` creates and its unit
-     loads whole, so `writ-target` adds a secret by writing a file there, with
-     no change to the unit.
+     from `$CREDENTIALS_DIRECTORY`. Each service has one credentials
+     directory, which `writ init-target` creates and the service's unit loads
+     whole; each step instance has one too, which `writ-target` creates under
+     a directory of its profile that the template loads by instance name. So
+     `writ-target` adds a secret by writing a file, with no change to any
+     unit.
      - **On a host with systemd 256 or later it is encrypted at rest**:
        `writ-target` has systemd encrypt it through
        `io.systemd.Credentials.Encrypt`, which the host's polkit rule allows
@@ -104,8 +106,9 @@ Enforced, strongest first:
        `writ-target` delivers in the form that was installed, so upgrading a
        host's systemd changes nothing until an administrator runs
        `writ init-target` again.
-   - `file`: a file readable only by the service's user, in a directory
-     `writ init-target` creates for the service, owned by the deploy user.
+   - `file`: a file readable only by the service's user and by the deploy
+     user that wrote it, in a directory `writ init-target` creates for the
+     service, owned by the deploy user.
      Where the filesystem supports POSIX ACLs, the directory's default ACL
      grants the service's user read and nothing to its group or others.
      Otherwise the directory carries the service's group with the setgid bit,
@@ -113,7 +116,9 @@ Enforced, strongest first:
      per-user group does. `writ-target` creates each file with mode `0640`,
      which the ACL's mask needs, and checks the file's effective permissions
      after writing it. A host where neither holds refuses `file` mode for that
-     service, and reports which it uses (`inspect`);
+     service, and each host reports which it uses (`inspect`). An `exec` step
+     receives a `file` secret only under a profile with a named user, since a
+     dynamic user has no identity to grant read to in advance;
    - `env`: an `EnvironmentFile` with mode 0600, for programs that read their
      environment. The plan marks every `env` secret as weaker, and policy can
      forbid the mode per environment (ADR 0045).

@@ -48,6 +48,12 @@ such as "can anyone approve production alone?".
   missed versions is given each one in turn and checks each step of the chain;
   only the newest must be unexpired.
 - A deploy cannot change it; changing it is its own signed act, journaled.
+- **A version's own signatures are its authority.** A host accepts a version
+  that meets the rules above from a request signed by any principal the
+  trust root names, whatever that principal may otherwise do, as a TUF client
+  accepts a root from any mirror. `propose a new trust root` governs who may
+  put a draft version forward for admins to sign; it is never needed to
+  deliver a signed one.
 - **Each version expires.** A host whose trust root has expired refuses
   everything except a new trust root, so a stale root, perhaps still trusting a
   revoked key, cannot be kept in force by withholding its successor.
@@ -72,7 +78,9 @@ such as "can anyone approve production alone?".
 - **`inspect`** covers every request that reveals and changes nothing: what a
   target runs and reports for planning, a run's recorded results, and status
   and drift. Making a plan is the controller's work and is authorised there as
-  `plan`; what planning reads from a host, the host authorises as `inspect`. Because it changes nothing it is allowed while an environment is
+  `plan`, and each host checks `plan` again against the principal who signed
+  the plan's authorship (ADR 0046); what planning reads from a host, the host
+  authorises as `inspect`. Because it changes nothing it is allowed while an environment is
   frozen; like everything else, it is refused while the trust root has expired.
 
 ## Consequences

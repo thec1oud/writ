@@ -142,10 +142,10 @@ request it:
 1. verifies that the **request is signed by its principal** and that Cedar
    allows that principal the action, refusing replayed nonces
    ([ADR 0037](adr/0037-every-request-to-a-host-is-signed-by-its-actor.md));
-2. verifies the plan's approvals against its trust root, its expiry and
-   lifetime, each step's precondition just before the step runs, the artifact
-   against the verifier its builder is bound to, and the lease epoch against
-   the highest it has seen for the environment;
+2. verifies the plan's authorship and approvals against its trust root, its
+   expiry and lifetime, each step's precondition just before the step runs,
+   the artifact against the verifier its builder is bound to, and the lease
+   epoch against the highest it has seen for the environment;
 3. refuses everything but a thaw or an inspection while the environment is
    frozen, and everything but a new trust root once its trust root has
    expired;
@@ -161,10 +161,10 @@ It runs as an **unprivileged deploy user**. Each access profile is a template
 unit an administrator installed, fixing the user, sandbox and access of every
 step that uses it. Built-in steps (receive, install, switch, restart, check)
 run under a built-in profile as the deploy user, which may write releases;
-`exec` steps can never name it. A polkit rule lets the deploy user start and stop instances
-of those templates and start, stop and restart the services the trust root
-names, and, on systemd 256 or later, have systemd encrypt credentials; nothing
-else: no other verb, no unit files and no transient units,
+`exec` steps can never name it. A polkit rule lets the deploy user start and
+stop instances of those templates and start, stop and restart the services the
+trust root names, and, on systemd 256 or later, have systemd encrypt
+credentials; nothing else: no other verb, no unit files and no transient units,
 since polkit cannot see a transient unit's properties and the grant would be
 root. writ never writes unit files: templates, services and the paths they
 read are installed by an administrator. Releases are read-only to the services
@@ -417,9 +417,9 @@ credential is encrypted at rest where the host's systemd can do it for an
 unprivileged caller (256 or later, through polkit); on older hosts it is a file
 only the deploy user can read, and the plan says so. Each service loads one
 credentials directory whole, so a new secret needs no change to its unit. A
-`file` secret is readable only by the service's user: through a default ACL
-where the filesystem has them, or else through a group that holds that user
-alone. Step output is masked on
+`file` secret is readable only by the service's user and the deploy user that
+wrote it: through a default ACL where the filesystem has them, or else through
+a group that holds that user alone. Step output is masked on
 the host, against every value delivered in the run, before it is recorded or
 sent back: `writ-target` is the only part of writ that holds the values
 ([ADR 0049](adr/0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md)).
@@ -494,7 +494,7 @@ would be attacked. The design answers in layers:
 
 | Milestone | Holds | Proves |
 |---|---|---|
-| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals and requests signed with SSH or FIDO2 keys; trust root with Cedar (`inspect` included), TUF rotation, expiry, revocation judged by observer time, environment tiers and plan lifetime caps, verified by the controller from a pinned version, and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with host keys, release-signed upgrades, steps under administrator-installed access profiles, and the digest, key, Sigstore bundle and SLSA provenance verifiers, offline; writ's own release workflow with provenance; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host, with output masked on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
+| **v0.1, solo** | Spec, planner and plan hash; controller in-process behind the API; local store with journal and leases; approvals, plan authorship and requests signed with SSH or FIDO2 keys; trust root with Cedar (`inspect` included), TUF rotation, expiry, revocation judged by observer time, environment tiers and plan lifetime caps, verified by the controller from a pinned version, and the two-person default with `solo: true`; `writ-target` unprivileged and hardened, with host keys, release-signed upgrades, steps under administrator-installed access profiles, and the digest, key, Sigstore bundle and SLSA provenance verifiers, offline; writ's own release workflow with provenance; the systemd driver and the local and OCI builders as real plugins; SOPS and OpenBao, read on the host, with output masked on the host; built-in and `exec` steps; rollout batches; resuming; switching back on a failed check | It replaces its author's deploy script |
 | **v0.2, team** | S3-compatible store with write-once retention and `writ doctor`; Sigstore keyless signing of approvals and requests by people and CI, and OIDC identities; short-lived SSH certificates; AI agents as principals; gates; pre-approved rollback | A team and its agents share it safely |
 | **v0.3, product seams** | The OpenTelemetry exporter; object storage and GitHub Releases builders; the API served over the network as the first `writ server` | Others can adopt it |
 

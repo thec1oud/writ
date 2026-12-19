@@ -52,8 +52,8 @@ daemon and opens no port.
 For every request it:
 
 1. verifies the request's signature and its signer's permission, reading
-   included (ADRs 0037, 0045), the plan's approvals against its trust root
-   (ADR 0046), the plan's expiry and lifetime (ADR 0048), each step's
+   included (ADRs 0037, 0045), the plan's authorship and approvals against
+   its trust root (ADR 0046), the plan's expiry and lifetime (ADR 0048), each step's
    precondition just before the step runs (ADR 0020), the artifact against
    the verifier its builder is bound to (ADR 0041), and the lease epoch against
    the highest it has seen for the environment (ADR 0026);
