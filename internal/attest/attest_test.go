@@ -161,3 +161,30 @@ func TestSigningRequests(t *testing.T) {
 		// AND nothing is signed
 	})
 }
+
+func TestBreakingGlass(t *testing.T) {
+	t.Run("a break-glass statement names everything it vouches for", func(t *testing.T) {
+		t.Skip("drafted: a break-glass statement names all it vouches for")
+
+		// GIVEN an artifact foo built from the commit bar
+		// AND the environment baz, the source bundle qux and the reason quux
+
+		// WHEN the break-glass statement for foo is signed
+		// statement, err := attest.BreakGlass(ctx, fields, signer)
+
+		// THEN its subject is foo's digest, computed in the test
+		// AND its predicate names bar, baz, qux's digest and quux
+		// AND its predicate type is writ's break-glass type
+	})
+
+	t.Run("a break-glass statement without a reason is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a break-glass statement without a reason")
+
+		// GIVEN an artifact foo
+
+		// WHEN its break-glass statement is signed with an empty reason
+
+		// THEN it is refused
+		// AND nothing is signed
+	})
+}

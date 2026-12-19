@@ -202,3 +202,49 @@ func TestBinding(t *testing.T) {
 		// THEN it is refused, naming foo and baz
 	})
 }
+
+func TestBreakGlass(t *testing.T) {
+	t.Run("production accepts an artifact without provenance only under a valid break-glass", func(t *testing.T) {
+		t.Skip("drafted: accepts a break-glass artifact only when every condition holds")
+
+		// GIVEN an environment foo of tier production that allows break-glass with the FIDO2 key bar
+		// AND an artifact baz without provenance, with a break-glass statement that is, one case each:
+		//   signed by bar with a touch and a PIN, naming baz and foo (accepted),
+		//   signed by bar with a touch but no PIN,
+		//   signed by bar with neither,
+		//   signed by a key foo does not name for break-glass,
+		//   signed by bar, which the trust root revokes,
+		//   naming another artifact's digest,
+		//   naming another environment,
+		//   missing
+
+		// WHEN baz is verified for foo
+
+		// THEN only the first is accepted
+		// AND each refusal names the condition that failed
+	})
+
+	t.Run("a TPM key's break-glass is accepted only where TPM keys are allowed", func(t *testing.T) {
+		t.Skip("drafted: accepts a TPM key's break-glass only where allowed")
+
+		// GIVEN the TPM key foo
+		// AND production environments bar, which allows TPM keys for break-glass, and baz, which does not
+		// AND an artifact with a break-glass statement by foo for each
+
+		// WHEN the artifact is verified for bar and for baz
+
+		// THEN it is accepted for bar, reported as a TPM key's
+		// AND refused for baz, naming the kind of key
+	})
+
+	t.Run("break-glass never installs or upgrades writ-target", func(t *testing.T) {
+		t.Skip("drafted: never accepts break-glass for writ-target itself")
+
+		// GIVEN a writ-target binary foo without writ's release provenance
+		// AND a valid break-glass statement for foo
+
+		// WHEN foo is offered as an upgrade
+
+		// THEN it is refused, naming the missing provenance
+	})
+}

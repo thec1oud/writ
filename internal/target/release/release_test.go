@@ -124,3 +124,18 @@ func TestDrift(t *testing.T) {
 		// AND foo is reported intact
 	})
 }
+
+func TestUnverifiedBuilds(t *testing.T) {
+	t.Run("a release under break-glass is reported until one with provenance replaces it", func(t *testing.T) {
+		t.Skip("drafted: reports a break-glass release until it is replaced")
+
+		// GIVEN the release foo, installed under break-glass and current
+		// AND the release bar, with provenance
+
+		// WHEN the host's status is asked for
+		// AND asked for again after bar becomes current
+
+		// THEN the first status reports foo as an unverified build, with who signed it and why
+		// AND the second reports none
+	})
+}

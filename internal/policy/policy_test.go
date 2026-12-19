@@ -11,7 +11,7 @@ func TestAuthorising(t *testing.T) {
 		// AND each action, one case each:
 		//   inspect, plan, approve, apply, resume, retry, skip,
 		//   decide an unknown step, open a gate, roll back, unlock, freeze,
-		//   thaw, propose a trust root
+		//   thaw, propose a trust root, break glass
 
 		// WHEN foo asks for the action in environment bar
 		// decision := policy.Authorise(root, request)
@@ -159,5 +159,32 @@ func TestApprovalsNeeded(t *testing.T) {
 		// WHEN the approvals are counted
 
 		// THEN only baz's counts
+	})
+}
+
+func TestBreakGlass(t *testing.T) {
+	t.Run("only a person can be permitted to break glass", func(t *testing.T) {
+		t.Skip("drafted: never lets CI or an AI agent break glass")
+
+		// GIVEN an environment foo that allows break-glass
+		// AND a policy permitting break glass in foo to bar, one case each:
+		//   a person (allowed),
+		//   a CI identity,
+		//   an AI agent
+
+		// WHEN bar asks to break glass in foo
+
+		// THEN only the person is allowed
+	})
+
+	t.Run("a break-glass plan needs the same approvals as any other", func(t *testing.T) {
+		t.Skip("drafted: counts approvals of a break-glass plan as usual")
+
+		// GIVEN an environment foo of tier production that allows break-glass
+		// AND a break-glass plan for foo with one approval, where foo needs two
+
+		// WHEN the plan's approvals are counted
+
+		// THEN it is refused, one approval short
 	})
 }

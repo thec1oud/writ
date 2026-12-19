@@ -188,3 +188,43 @@ func TestBindings(t *testing.T) {
 		// THEN it is refused, naming foo and baz
 	})
 }
+
+func TestBreakGlass(t *testing.T) {
+	t.Run("break-glass is off in an environment that does not declare it", func(t *testing.T) {
+		t.Skip("drafted: keeps break-glass off unless declared")
+
+		// GIVEN a trust root with the environment foo, which declares no break-glass
+
+		// WHEN foo's break-glass keys are looked up
+
+		// THEN there are none
+	})
+
+	t.Run("a break-glass declaration that breaks its rules is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a break-glass declaration that breaks its rules")
+
+		// GIVEN an environment foo declaring break-glass, one case each:
+		//   naming no key,
+		//   naming a key whose identity is not a person,
+		//   naming a key that also signs approvals, authorship or requests,
+		//   naming a TPM key without allowing TPM keys,
+		//   naming a software key,
+		//   with no longest plan lifetime,
+		//   with a lifetime longer than foo's tier allows
+
+		// WHEN the trust root is loaded
+
+		// THEN it is refused, naming foo and the reason
+	})
+
+	t.Run("a TPM key counts only where the trust root allows TPM keys", func(t *testing.T) {
+		t.Skip("drafted: allows a TPM key only where the trust root says so")
+
+		// GIVEN environments foo, which allows TPM keys for break-glass, and bar, which does not
+		// AND a TPM key baz
+
+		// WHEN baz is looked up as a break-glass key for foo and for bar
+
+		// THEN it is one for foo only, reported as a TPM key
+	})
+}

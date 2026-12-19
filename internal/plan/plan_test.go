@@ -188,6 +188,17 @@ func TestExpiry(t *testing.T) {
 		// THEN it is refused, naming foo, bar and baz
 	})
 
+	t.Run("a break-glass plan lives no longer than break-glass allows", func(t *testing.T) {
+		t.Skip("drafted: caps a break-glass plan's lifetime")
+
+		// GIVEN an environment foo whose break-glass allows the lifetime bar
+		// AND a spec declaring for foo the lifetime baz, longer than bar
+
+		// WHEN a break-glass plan for foo is made
+
+		// THEN it expires bar after it is made
+	})
+
 	t.Run("an expired plan reports that it has expired", func(t *testing.T) {
 		t.Skip("drafted: reports an expired plan as expired")
 
@@ -287,6 +298,18 @@ func TestRendering(t *testing.T) {
 		// WHEN the plan is rendered
 
 		// THEN it shows foo's digest, bar, baz, qux and quux
+	})
+
+	t.Run("a break-glass is shown before everything else", func(t *testing.T) {
+		t.Skip("drafted: shows a break-glass first")
+
+		// GIVEN a plan installing the artifact foo under a break-glass
+		// signed by bar with a TPM key, from the commit baz, for the reason qux
+
+		// WHEN the plan is rendered
+
+		// THEN its first lines say that foo has no provenance
+		// AND show bar, the kind of key, baz and qux
 	})
 
 	t.Run("weaker choices are marked where an approver sees them", func(t *testing.T) {
