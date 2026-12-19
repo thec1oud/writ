@@ -38,6 +38,7 @@ change as writ moves towards a full product.
 | **`writ-target`** | The binary on each host that verifies and runs steps |
 | **agent** | Always an **AI agent**, a principal. The program on a host is `writ-target`, never "the agent" |
 | **trust root** | The signed policy on each host that says whom to trust |
+| **access profile** | A template unit an administrator installed, fixing the user, sandbox and access of every step that names it |
 | **tier** | What an environment is for: `production`, `staging`, `testing`, `development` (shared), `local` (one developer's own) or `other`, set only in the trust root |
 
 ## The failures it is designed against
@@ -101,7 +102,7 @@ does not trust the machine that sent it work.
  writ (CLI, CI, AI agent)
  ├─ controller, in-process ──── API (protobuf, Connect) ─── later: writ server, web UI, MCP
  │    ├─ planner ─ spec (YAML + JSON Schema)
- │    ├─ journal, leases, plans, approvals ─── store: local dir │ S3-compatible │ Postgres
+ │    ├─ journal, leases, plans, approvals, trust-root versions ─── store: local dir │ S3-compatible │ Postgres
  │    └─ plugins (go-plugin, gRPC subprocesses)
  │         ├─ driver: systemd over SSH ─────────────┐
  │         ├─ builders: local, OCI, …              │ SSH forced command
@@ -141,10 +142,12 @@ request it:
 1. verifies that the **request is signed by its principal** and that Cedar
    allows that principal the action, refusing replayed nonces
    ([ADR 0037](adr/0037-every-request-to-a-host-is-signed-by-its-actor.md));
-2. verifies the plan's approvals against its trust root, the artifact against
-   the verifier its builder is bound to, and the lease epoch against the
-   highest it has seen for the environment;
-3. refuses anything while the environment is frozen or its trust root has
+2. verifies the plan's approvals against its trust root, its expiry and
+   lifetime, each step's precondition just before the step runs, the artifact
+   against the verifier its builder is bound to, and the lease epoch against
+   the highest it has seen for the environment;
+3. refuses everything but a thaw or an inspection while the environment is
+   frozen, and everything but a new trust root once its trust root has
    expired;
 4. reads the secrets the plan references, itself (see Secrets);
 5. runs the step as an **instance of the template unit of the access profile
@@ -158,7 +161,8 @@ It runs as an **unprivileged deploy user**. Each access profile is a template
 unit an administrator installed, fixing the user, sandbox and access of every
 step that uses it. A polkit rule lets the deploy user start and stop instances
 of those templates and start, stop and restart the services the trust root
-names, and nothing else: no other verb, no unit files and no transient units,
+names, and, on systemd 256 or later, have systemd encrypt credentials; nothing
+else: no other verb, no unit files and no transient units,
 since polkit cannot see a transient unit's properties and the grant would be
 root. writ never writes unit files: templates, services and the paths they
 read are installed by an administrator. Releases are read-only to the services
@@ -280,8 +284,9 @@ Every step has a precondition, an action, a check, a rerun rule and an undo
   time after the switch and its health check passes; check over HTTP, TCP or a
   command.
 - **`exec` steps** run a user's command, as an argument list, never through a
-  shell string, under the access profile they name (ADR 0044). Each declares its check and `rerun: safe | unsafe`.
-  Policy can forbid them in an environment or require more approvals for them.
+  shell string, under the access profile they name (ADR 0044). Each declares
+  its check and `rerun: safe | unsafe`. Policy can forbid them in an
+  environment or require more approvals for them.
 - **Rollout batches:** per-target steps run in the batches the plan declares,
   with a pause between them and a number of failures that halts the run.
 - **Scope:** once per target, or once per release. A release-scoped step runs
@@ -311,7 +316,7 @@ step ([ADR 0028](adr/0028-rollback-is-a-pre-approved-release-plan.md)).
 
 ### Control during a run
 
-- **Pausing** (`--stop-before <step>`) and inspecting are free.
+- **Pausing** (`--stop-before <step>`) and looking at a run need no new plan.
 - **Retry** follows the step's check and rerun rule.
 - **Gates** are steps that wait for a signed attestation, such as approval of a
   canary before the rest; staged rollouts are approved inside the plan.

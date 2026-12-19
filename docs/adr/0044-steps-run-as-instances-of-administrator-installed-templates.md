@@ -58,7 +58,9 @@ Two facts from the same source make a safe alternative possible:
 - **Profiles are named in the trust root and installed by `writ init-target`.**
   A step names the profile it needs; the plan shows it, policy can restrict
   which profiles each environment allows, and a step naming a profile the host
-  does not have is refused.
+  does not have is refused. A trust root may name profiles and services before
+  an administrator has installed them on every host; each host reports which
+  it has (`inspect`, ADR 0045), and refuses steps that need the others.
 - **A polkit rule**, installed by `writ init-target`, lets the deploy user use
   exactly these verbs on exactly these units, and nothing else:
   - `start` and `stop` on instances of the profile templates;

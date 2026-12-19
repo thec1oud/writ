@@ -86,6 +86,9 @@ Enforced, strongest first:
        The plan marks each such secret as not encrypted at rest on that host.
      - Each host reports which it supports (`inspect`, ADR 0045), and
        `writ init-target` installs the unit setting that matches.
+       `writ-target` delivers in the form that was installed, so upgrading a
+       host's systemd changes nothing until an administrator runs
+       `writ init-target` again.
    - `file`: a file readable only by the service's user;
    - `env`: an `EnvironmentFile` with mode 0600, for programs that read their
      environment. The plan marks every `env` secret as weaker, and policy can

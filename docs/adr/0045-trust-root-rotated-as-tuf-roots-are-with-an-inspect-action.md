@@ -71,7 +71,8 @@ such as "can anyone approve production alone?".
   Cedar's official Go implementation.
 - **`inspect`** covers every request that reveals and changes nothing: what a
   target runs and reports for planning, a run's recorded results, and status
-  and drift. Because it changes nothing it is allowed while an environment is
+  and drift. Making a plan is the controller's work and is authorised there as
+  `plan`; what planning reads from a host, the host authorises as `inspect`. Because it changes nothing it is allowed while an environment is
   frozen; like everything else, it is refused while the trust root has expired.
 
 ## Consequences
