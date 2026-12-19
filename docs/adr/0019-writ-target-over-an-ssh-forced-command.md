@@ -1,6 +1,6 @@
 # ADR 0019 — `writ-target` runs on each host, reached only through an SSH forced command, with no daemon
 
-- **Status:** Accepted
+- **Status:** Superseded by 0050
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-18
 

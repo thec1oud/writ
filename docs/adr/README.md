@@ -27,18 +27,18 @@ pull request that brings it, as the last change before merging, and its
 | [0009](0009-behaviour-drafted-as-tests-first.md) | Behaviour is drafted as tests before the code that implements it | Accepted |
 | [0010](0010-test-levels.md) | Test levels: unit tests own their dependencies, an integration suite tests the contracts | Accepted |
 | [0011](0011-testify-require-for-assertions.md) | Testify's `require` for test assertions | Accepted |
-| [0012](0012-secrets-never-leave-their-type.md) | Secrets never reach a log, an argument, an error, a trace or a fixture | Accepted |
+| [0012](0012-secrets-never-leave-their-type.md) | Secrets never reach a log, an argument, an error, a trace or a fixture | Superseded by 0049 |
 | [0013](0013-ci-runs-the-make-targets.md) | CI runs the make targets, with pinned actions and no credentials | Accepted |
 | [0014](0014-branching.md) | `dev` is where work lands, `master` is what is released | Accepted |
 | [0015](0015-check-adr-numbers.md) | Refuse a colliding ADR number on push and on pull requests | Accepted |
 | [0016](0016-author-accepts-and-deciders-are-recorded.md) | An ADR is accepted by its author in the pull request that brings it, and its deciders are recorded | Accepted |
 | [0017](0017-purpose-and-headline.md) | Build writ for its author's systems first, designed to become a product, with "approve exactly, prove afterwards" as its headline | Accepted |
 | [0018](0018-controller-in-process-behind-one-api.md) | The controller is a library behind one protobuf API, run in-process now and served by `writ server` later | Accepted |
-| [0019](0019-writ-target-over-an-ssh-forced-command.md) | `writ-target` runs on each host, reached only through an SSH forced command, with no daemon | Accepted |
+| [0019](0019-writ-target-over-an-ssh-forced-command.md) | `writ-target` runs on each host, reached only through an SSH forced command, with no daemon | Superseded by 0050 |
 | [0020](0020-the-plan-hash-covers-intent-and-preconditions.md) | The plan hash covers the plan's intent and each step's precondition, re-checked just before the step runs | Accepted |
-| [0021](0021-approvals-are-signed-attestations.md) | An approval is a signed in-toto attestation over the plan hash | Accepted |
-| [0022](0022-trust-root-rotated-by-quorum-with-cedar-policy.md) | Each host's trust root is signed and rotated by a quorum of its admins, with permissions written in Cedar | Accepted |
-| [0023](0023-builders-and-fixed-verifiers-on-the-host.md) | Builders produce artifacts by digest, and a fixed set of verifiers on the host checks them | Accepted |
+| [0021](0021-approvals-are-signed-attestations.md) | An approval is a signed in-toto attestation over the plan hash | Superseded by 0046 |
+| [0022](0022-trust-root-rotated-by-quorum-with-cedar-policy.md) | Each host's trust root is signed and rotated by a quorum of its admins, with permissions written in Cedar | Superseded by 0045 |
+| [0023](0023-builders-and-fixed-verifiers-on-the-host.md) | Builders produce artifacts by digest, and a fixed set of verifiers on the host checks them | Superseded by 0041 |
 | [0024](0024-plugins-over-go-plugin-from-one-binary.md) | Plugins speak gRPC through go-plugin, and the first ones ship inside the `writ` binary | Accepted |
 | [0025](0025-event-journal-on-conditional-writes.md) | The journal is event-sourced, one immutable object per event, on stores that offer create-if-absent writes | Accepted |
 | [0026](0026-leases-held-until-the-run-ends.md) | A run holds its environment's lease until it ends, and hosts refuse older lease epochs | Accepted |
@@ -51,10 +51,21 @@ pull request that brings it, as the last change before merging, and its
 | [0033](0033-spec-is-strict-yaml-with-a-generated-schema.md) | Specs are strict YAML, validated against a JSON Schema made from the Go types | Accepted |
 | [0034](0034-telemetry-derived-from-the-journal.md) | The journal is the only record, and telemetry is derived from it | Accepted |
 | [0035](0035-buf-for-protobuf-contracts.md) | The Buf CLI, pinned with the other tools, generates, lints and guards the protobuf contracts | Accepted |
-| [0036](0036-three-milestones.md) | writ is built in three milestones: solo, team, product seams | Accepted |
+| [0036](0036-three-milestones.md) | writ is built in three milestones: solo, team, product seams | Superseded by 0042 |
 | [0037](0037-every-request-to-a-host-is-signed-by-its-actor.md) | Every request to a host is signed by the principal who makes it | Accepted |
-| [0038](0038-writ-target-runs-unprivileged-and-steps-are-sandboxed.md) | `writ-target` runs unprivileged, steps run sandboxed, and releases are read-only to the services that use them | Accepted |
+| [0038](0038-writ-target-runs-unprivileged-and-steps-are-sandboxed.md) | `writ-target` runs unprivileged, steps run sandboxed, and releases are read-only to the services that use them | Superseded by 0044 |
+| [0039](0039-environments-carry-a-required-tier.md) | Every environment carries a required tier in the trust root, and approval defaults follow the tier | Accepted |
+| [0040](0040-a-signatures-time-comes-from-an-observer.md) | A signature's time comes from an observer, never from its signer | Accepted |
+| [0041](0041-builders-and-fixed-verifiers-provenance-for-production.md) | Builders produce artifacts by digest; fixed verifiers on the host check them, and production requires Sigstore-signed provenance | Accepted |
+| [0042](0042-three-milestones-with-provenance-in-the-first.md) | writ is built in three milestones, and the first verifies provenance for production | Accepted |
 | [0043](0043-pinned-tools-are-named-by-a-hash-of-their-pin.md) | Each pinned tool is installed under a name that carries a hash of its pin | Accepted |
+| [0044](0044-steps-run-as-instances-of-administrator-installed-templates.md) | `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them | Accepted |
+| [0045](0045-trust-root-rotated-as-tuf-roots-are-with-an-inspect-action.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including an action for reading | Accepted |
+| [0046](0046-approvals-are-signed-attestations-that-may-name-a-run.md) | Approvals and authorship are signed in-toto attestations over the plan hash, and an approval may name the run it allows | Accepted |
+| [0047](0047-the-controller-verifies-the-trust-root-from-a-pinned-version.md) | The controller keeps the trust root's versions in the store and verifies them from a version pinned at `writ init` | Accepted |
+| [0048](0048-a-plans-lifetime-is-declared-and-capped-per-tier.md) | A plan's lifetime is declared in the spec and capped per tier by the trust root | Accepted |
+| [0049](0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md) | Secrets never reach a log, an argument, an error, a trace or a fixture; they are masked on the host, and encrypted at rest where the host can | Accepted |
+| [0050](0050-writ-target-over-a-hardened-ssh-forced-command.md) | `writ-target` runs on each host, reached only through a hardened SSH forced command, with no daemon | Accepted |
 
 ## Writing one
 
