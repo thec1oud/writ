@@ -299,6 +299,23 @@ func TestReleasePaths(t *testing.T) {
 	})
 }
 
+func TestRunners(t *testing.T) {
+	t.Run("a release step's runner is a role or a target, and a target step has neither", func(t *testing.T) {
+		t.Skip("drafted: accepts a runner role or target on release steps only")
+
+		// GIVEN a step foo, one case each:
+		//   of release scope with the runner role bar (accepted),
+		//   of release scope with the runner target baz (accepted),
+		//   of release scope with no runner,
+		//   of target scope with a runner
+
+		// WHEN the spec is decoded
+
+		// THEN only the first two are accepted
+		// AND each refusal names steps.foo
+	})
+}
+
 func TestValues(t *testing.T) {
 	t.Run("a duration or a batch that cannot be read is refused", func(t *testing.T) {
 		t.Skip("drafted: refuses an unreadable duration or batch")

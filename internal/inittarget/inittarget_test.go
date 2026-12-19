@@ -60,6 +60,7 @@ func TestInstalling(t *testing.T) {
 		//   to start an instance of baz's template (allowed),
 		//   to stop an instance of baz's template (allowed),
 		//   to restart foo (allowed),
+		//   to reload foo (allowed),
 		//   to set a property of foo or of an instance of baz,
 		//   to kill foo,
 		//   to restart qux,

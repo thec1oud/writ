@@ -24,7 +24,7 @@ func TestHashing(t *testing.T) {
 		//   the spec's digest, an input, an artifact's digest,
 		//   a target added or removed, a step's parameter, a step's check,
 		//   a step's rerun rule, a step's undo, a step's precondition,
-		//   a step's access profile,
+		//   a step's access profile, a step's timeout,
 		//   the digest of an artifact's break-glass statement,
 		//   a step's batch, the expiry, a secret reference's pinned version,
 		//   the plan format version
@@ -69,7 +69,7 @@ func TestHashing(t *testing.T) {
 }
 
 func TestPlanning(t *testing.T) {
-	t.Run("a target already running the release gets no steps to install, switch or restart", func(t *testing.T) {
+	t.Run("a target already running the release gets no steps to install, switch or activate", func(t *testing.T) {
 		t.Skip("drafted: plans nothing to change on a target already running the release")
 
 		// GIVEN a spec deploying artifact foo to targets bar and baz
@@ -79,7 +79,7 @@ func TestPlanning(t *testing.T) {
 		// WHEN the plan is made
 		// plan, err := plan.Make(spec, reports)
 
-		// THEN bar has no install, switch or restart step
+		// THEN bar has no install, switch or activate step
 		// AND baz has all three
 	})
 
@@ -239,17 +239,17 @@ func TestGraph(t *testing.T) {
 		// AND bar runs in that release's directory
 	})
 
-	t.Run("a runner role that is not exactly one target is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a runner role with no target or several")
+	t.Run("a runner that is not exactly one target of the environment is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a runner with no target or several")
 
-		// GIVEN the release step foo whose runner role is bar
-		// AND an environment where, one case each:
-		//   no target has bar,
-		//   two targets have bar
+		// GIVEN the release step foo whose runner is, one case each:
+		//   the role bar, which no target of the environment has,
+		//   the role bar, which two targets have,
+		//   the target baz, which the environment does not name
 
 		// WHEN the plan is made for that environment
 
-		// THEN it is refused, naming foo, bar and the targets found
+		// THEN it is refused, naming foo, the runner and the targets found
 	})
 
 	t.Run("a secret with no source in the environment is refused", func(t *testing.T) {
