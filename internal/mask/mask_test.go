@@ -41,7 +41,8 @@ func TestMasking(t *testing.T) {
 
 		// WHEN the output is masked
 
-		// THEN neither foo nor bar appears in it
+		// THEN neither foo nor foobar appears in it
+		// AND baz is unchanged
 	})
 
 	t.Run("output holding no registered value is passed through unchanged", func(t *testing.T) {

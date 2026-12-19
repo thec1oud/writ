@@ -19,6 +19,7 @@ func TestResolving(t *testing.T) {
 		t.Skip("drafted: refuses a reference to a missing key at planning")
 
 		// GIVEN a SOPS file foo holding the key bar
+		// AND the key baz, which foo does not hold
 
 		// WHEN the reference foo#baz is resolved
 

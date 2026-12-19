@@ -8,6 +8,7 @@ func TestApproving(t *testing.T) {
 
 		// GIVEN the stored bytes of a plan foo
 		// AND the hash of foo computed in the test
+		// AND the approver bar
 
 		// WHEN foo is approved by bar
 		// approval, err := attest.Approve(ctx, planBytes, signer, reason)

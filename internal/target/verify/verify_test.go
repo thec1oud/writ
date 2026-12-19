@@ -195,6 +195,7 @@ func TestBinding(t *testing.T) {
 		t.Skip("drafted: refuses an artifact from an unbound builder")
 
 		// GIVEN builder foo with a binding in environment bar only
+		// AND an environment baz
 
 		// WHEN foo's artifact is verified for environment baz
 

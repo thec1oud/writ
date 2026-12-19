@@ -128,12 +128,39 @@ func TestApprovals(t *testing.T) {
 		t.Skip("drafted: lets an approved plan run once")
 
 		// GIVEN a plan foo whose approvals were consumed by run bar
+		// AND a second run baz of foo
 
 		// WHEN a valid request from run baz to run a step of foo is handled
 		// AND, after it, the same with a new approval naming baz
 
 		// THEN the first is refused, naming bar
 		// AND the second is accepted
+	})
+}
+
+func TestPlans(t *testing.T) {
+	t.Run("a plan past its expiry is refused by the host", func(t *testing.T) {
+		t.Skip("drafted: refuses a plan past its expiry on the host")
+
+		// GIVEN an approved plan foo that expires at bar
+		// AND the host's clock reading after bar
+
+		// WHEN a valid request to run a step of foo is handled
+
+		// THEN it is refused, naming bar
+		// AND no step starts
+	})
+
+	t.Run("a step whose precondition no longer holds on the host is refused", func(t *testing.T) {
+		t.Skip("drafted: re-checks a step's precondition on the host before it runs")
+
+		// GIVEN an approved plan foo whose step bar requires that service baz runs release qux
+		// AND the host where baz now runs another release
+
+		// WHEN a valid request to run bar is handled
+
+		// THEN it is refused as plan invalidated at bar, naming the precondition
+		// AND bar does not start
 	})
 }
 

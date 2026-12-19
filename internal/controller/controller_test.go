@@ -63,11 +63,11 @@ func TestApplying(t *testing.T) {
 		// AND the run does not report success
 	})
 
-	t.Run("a run's final state is reported faithfully in its exit", func(t *testing.T) {
+	t.Run("a run's state is reported faithfully when it stops", func(t *testing.T) {
 		t.Skip("drafted: never reports a failed run as successful")
 
-		// GIVEN an approved plan foo ending in each state, one case each:
-		//   done, failed, invalidated, superseded, stopped at an unknown step
+		// GIVEN an approved plan foo whose run stops in each state, one case each:
+		//   done, failed, invalidated, superseded, waiting at an unknown step
 
 		// WHEN foo is applied
 
@@ -186,6 +186,7 @@ func TestResuming(t *testing.T) {
 		// GIVEN run foo stopped at the unknown step bar
 		// AND the principal baz deciding, one case each:
 		//   mark done, run again, end the run
+		// AND the reason qux
 
 		// WHEN baz decides with the reason qux
 

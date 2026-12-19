@@ -85,6 +85,7 @@ func TestPlanning(t *testing.T) {
 		t.Skip("drafted: gives every step a precondition from its target's report")
 
 		// GIVEN target foo reports it runs release bar
+		// AND an artifact baz
 
 		// WHEN a plan deploying baz to foo is made
 
@@ -167,8 +168,9 @@ func TestExpiry(t *testing.T) {
 		t.Skip("drafted: gives every plan an expiry")
 
 		// GIVEN a spec foo
+		// AND a fake clock reading bar
 
-		// WHEN a plan is made from foo at a fixed time bar
+		// WHEN a plan is made from foo at bar
 
 		// THEN the plan expires at bar plus the configured lifetime
 	})

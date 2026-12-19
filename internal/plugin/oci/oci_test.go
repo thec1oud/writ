@@ -9,6 +9,7 @@ func TestPushing(t *testing.T) {
 		// GIVEN a registry
 		// registry := testkit.Registry(t)
 		// AND an artifact foo
+		// AND a repository bar in it
 
 		// WHEN foo is pushed to the repository bar
 		// AND fetched back by its digest

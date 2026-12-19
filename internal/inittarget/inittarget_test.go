@@ -40,6 +40,8 @@ func TestInstalling(t *testing.T) {
 
 		// GIVEN a host prepared with a trust root naming the service foo
 		// AND the deploy user bar
+		// AND a unit name baz starting with writ-
+		// AND the service qux, which the trust root does not name
 
 		// WHEN bar asks systemd, one case each:
 		//   to start a transient unit writ-baz,

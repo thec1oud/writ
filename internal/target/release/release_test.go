@@ -77,6 +77,7 @@ func TestSwitching(t *testing.T) {
 		t.Skip("drafted: switches current atomically and never leaves it missing")
 
 		// GIVEN current pointing to release foo
+		// AND release bar installed
 		// AND a reader resolving current repeatedly meanwhile
 
 		// WHEN current is switched to release bar

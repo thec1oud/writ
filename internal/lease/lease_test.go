@@ -8,6 +8,7 @@ func TestAcquiring(t *testing.T) {
 
 		// GIVEN environment foo, whose last lease had epoch 3
 		// leases := testkit.Leases(t, "foo", 3)
+		// AND run bar
 
 		// WHEN run bar takes foo's lease
 		// held, err := leases.Acquire(ctx, "foo", "bar", lease.FailFast)
@@ -19,6 +20,7 @@ func TestAcquiring(t *testing.T) {
 		t.Skip("drafted: fails a second run at once when it asks to")
 
 		// GIVEN run foo holds environment bar's lease
+		// AND run baz
 
 		// WHEN run baz asks for bar's lease, failing fast
 
@@ -41,6 +43,7 @@ func TestAcquiring(t *testing.T) {
 
 		// GIVEN run foo holds environment bar's lease
 		// AND no controller has touched foo for thirty days of a fake clock
+		// AND run baz
 
 		// WHEN run baz asks for bar's lease, failing fast
 
@@ -53,6 +56,7 @@ func TestAcquiring(t *testing.T) {
 		// GIVEN run foo holds environment bar's lease
 		// AND foo reaches each final state, one case each:
 		//   done, failed, superseded, invalidated, rolled back
+		// AND run baz
 
 		// WHEN run baz asks for bar's lease, failing fast
 
@@ -66,6 +70,7 @@ func TestUnlocking(t *testing.T) {
 
 		// GIVEN run foo holds environment bar's lease
 		// AND the principal baz
+		// AND the reason qux
 
 		// WHEN baz unlocks foo with the reason qux
 
@@ -101,6 +106,7 @@ func TestFreezing(t *testing.T) {
 
 		// GIVEN environment foo frozen with the reason bar
 		// AND run baz in progress in foo
+		// AND run qux, not started
 
 		// WHEN run qux asks for foo's lease
 		// AND baz tries to run its next step
@@ -113,6 +119,7 @@ func TestFreezing(t *testing.T) {
 
 		// GIVEN environment foo frozen
 		// AND the principal bar
+		// AND the reason baz
 
 		// WHEN bar thaws foo with the reason baz
 

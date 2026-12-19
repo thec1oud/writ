@@ -141,6 +141,7 @@ func TestBindings(t *testing.T) {
 		t.Skip("drafted: refuses a builder with no binding in the environment")
 
 		// GIVEN a trust root binding builder foo in environment bar only
+		// AND an environment baz that the trust root names
 
 		// WHEN foo's verifier is looked up for environment baz
 

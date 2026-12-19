@@ -7,6 +7,7 @@ func TestAuthorising(t *testing.T) {
 		t.Skip("drafted: refuses an action no policy permits")
 
 		// GIVEN a trust root with no policy permitting principal foo anything
+		// AND an environment bar
 		// AND each action, one case each:
 		//   plan, approve, apply, resume, retry, skip, decide an unknown step,
 		//   open a gate, roll back, unlock, freeze, thaw, propose a trust root
@@ -21,6 +22,8 @@ func TestAuthorising(t *testing.T) {
 		t.Skip("drafted: allows a permitted action only where it is permitted")
 
 		// GIVEN a policy permitting foo to apply in environment bar
+		// AND another environment baz
+		// AND another principal qux
 
 		// WHEN foo asks to apply in bar
 		// AND foo asks to apply in baz

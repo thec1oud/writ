@@ -8,6 +8,7 @@ func TestAppending(t *testing.T) {
 
 		// GIVEN a run foo with events 1 and 2
 		// journal := testkit.Journal(t, "foo", 2)
+		// AND an event bar
 
 		// WHEN the event bar is appended
 		// err := journal.Append(ctx, bar)

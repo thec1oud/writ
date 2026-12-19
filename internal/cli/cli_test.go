@@ -28,13 +28,13 @@ func TestInputs(t *testing.T) {
 	t.Run("a command reads no input from the environment or the working directory unless named", func(t *testing.T) {
 		t.Skip("drafted: reads no unnamed input from the environment or working directory")
 
-		// GIVEN the variable WRIT_ENV set to foo
-		// AND a file writ.yaml in the working directory
+		// GIVEN an environment variable bar set to foo
+		// AND a spec file baz in the working directory
 
 		// WHEN writ plan runs without naming an environment or a spec
 
 		// THEN it is refused, naming the missing environment and spec
-		// AND neither foo nor writ.yaml was read
+		// AND neither bar nor baz was read
 	})
 }
 

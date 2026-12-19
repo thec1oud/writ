@@ -20,6 +20,7 @@ func TestCreating(t *testing.T) {
 		t.Skip("drafted: refuses to create an object that exists")
 
 		// GIVEN a store holding foo with the bytes bar
+		// AND the bytes baz
 
 		// WHEN foo is created with the bytes baz
 
@@ -66,6 +67,7 @@ func TestReading(t *testing.T) {
 		t.Skip("drafted: reports a missing object as not found")
 
 		// GIVEN an empty store
+		// AND the key foo
 
 		// WHEN foo is read
 

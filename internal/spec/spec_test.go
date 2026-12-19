@@ -130,7 +130,7 @@ func TestSchema(t *testing.T) {
 		t.Skip("drafted: the committed schema matches the one generated from the Go types")
 
 		// GIVEN the schema committed in the repository
-		// committed := testkit.ReadFile(t, "schema/spec.json")
+		// committed := testkit.CommittedSchema(t)
 
 		// WHEN the schema is generated from the Go types
 		// generated := spec.Schema()
