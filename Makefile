@@ -64,6 +64,28 @@ SHELLCHECK_PLATFORM := $(shell uname -s | tr 'A-Z' 'a-z').$(shell uname -m | sed
 SHELLCHECK_ASSET    := shellcheck-$(SHELLCHECK_VERSION).$(SHELLCHECK_PLATFORM).tar.gz
 SHELLCHECK_URL      := https://github.com/koalaman/shellcheck/releases/download/$(SHELLCHECK_VERSION)/$(SHELLCHECK_ASSET)
 
+# Each pinned tool is installed under a name that carries a hash of its pin,
+# and build/tools/<tool> is a symlink to it (ADRs 0007, 0043). A target with no
+# prerequisites is up to date while its file exists, so make reinstalls a tool
+# when, and only when, the content of its pin changes. Depending on the pin
+# files themselves would compare modification times, which git does not keep:
+# every checkout or pull that rewrote them reinstalled the tools, and so did
+# every CI run, cache or no cache. Earlier pins stay installed, so moving
+# between branches with different pins reinstalls nothing; `make clean`
+# removes them.
+GOLANGCI_LINT_PIN := $(shell cat tools/go.mod tools/go.sum | $(SHA256) | cut -c1-16)
+SHELLCHECK_PIN    := $(shell { echo '$(SHELLCHECK_ASSET)'; cat $(SHELLCHECK_SUMS); } | $(SHA256) | cut -c1-16)
+ifneq ($(words $(GOLANGCI_LINT_PIN) $(SHELLCHECK_PIN)),2)
+$(error Could not hash the tool pins with `$(SHA256)`.)
+endif
+GOLANGCI_LINT := $(TOOLS_BIN)/golangci-lint-$(GOLANGCI_LINT_PIN)
+SHELLCHECK    := $(TOOLS_BIN)/shellcheck-$(SHELLCHECK_PIN)
+
+# Points build/tools/$(1) at the pinned file $(2), for editors and for running
+# a tool by hand. Recipes run the pinned file itself. Relative, so the link
+# survives moving the repository.
+link-tool = ln -sf '$(notdir $(2))' '$(TOOLS_BIN)/$(1)'
+
 # Seconds a download may take before it fails. Every network call in a recipe
 # is bounded, so a stalled link fails with a message instead of hanging.
 DOWNLOAD_TIMEOUT ?= 600
@@ -155,12 +177,14 @@ lint: lint-go lint-shell ## Run every linter
 # That is why the linter is built to a path rather than run through
 # `go -C tools tool`, which would carry tools/ along as the working directory.
 .PHONY: lint-go
-lint-go: $(TOOLS_BIN)/golangci-lint ## Lint the Go code with the pinned golangci-lint
-	$(TOOLS_BIN)/golangci-lint run $(GO_PACKAGES)
+lint-go: $(GOLANGCI_LINT) ## Lint the Go code with the pinned golangci-lint
+	@$(call link-tool,golangci-lint,$(GOLANGCI_LINT))
+	$(GOLANGCI_LINT) run $(GO_PACKAGES)
 
 .PHONY: lint-shell
-lint-shell: $(TOOLS_BIN)/shellcheck ## Lint the shell scripts with the pinned shellcheck
-	$(TOOLS_BIN)/shellcheck $(SHELL_FILES)
+lint-shell: $(SHELLCHECK) ## Lint the shell scripts with the pinned shellcheck
+	@$(call link-tool,shellcheck,$(SHELLCHECK))
+	$(SHELLCHECK) $(SHELL_FILES)
 
 .PHONY: vuln
 vuln: ## Check every module's dependencies against the Go vulnerability database
@@ -175,20 +199,27 @@ vuln: ## Check every module's dependencies against the Go vulnerability database
 # ---------------------------------------------------------------------------
 
 .PHONY: tools
-tools: $(TOOLS_BIN)/golangci-lint $(TOOLS_BIN)/shellcheck ## Install the pinned development tools into build/tools
+tools: $(GOLANGCI_LINT) $(SHELLCHECK) ## Install the pinned development tools into build/tools
+	@$(call link-tool,golangci-lint,$(GOLANGCI_LINT))
+	@$(call link-tool,shellcheck,$(SHELLCHECK))
 	@for tool in golangci-lint shellcheck; do \
 		printf '  %-16s %s\n' "$$tool" 'pinned, installed'; \
 	done
 
-# Built from the tools module, and rebuilt only when its pin changes.
-$(TOOLS_BIN)/golangci-lint: tools/go.mod tools/go.sum
+# Built from the tools module. No prerequisites: the name carries the pin. Built
+# to a temporary name and renamed, so an interrupted build never leaves a file
+# that looks installed.
+$(GOLANGCI_LINT):
 	@mkdir -p $(TOOLS_BIN)
 	@printf '  %-16s %s\n' 'golangci-lint' 'building from the tools module, takes a minute'
-	@$(GO) -C tools build -o $(TOOLS_BIN)/golangci-lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+	@$(GO) -C tools build -o '$@.tmp' github.com/golangci/golangci-lint/v2/cmd/golangci-lint
+	@mv -f '$@.tmp' '$@'
+	@$(call link-tool,golangci-lint,$@)
 
 # Fetched rather than built, and never installed unless its checksum matches the
 # one recorded in the repository. A mismatch is a failure, never a warning.
-$(TOOLS_BIN)/shellcheck: $(SHELLCHECK_SUMS)
+# No prerequisites: the name carries the pin.
+$(SHELLCHECK):
 	@mkdir -p $(TOOLS_BIN)
 	@expected=$$(awk -v f='$(SHELLCHECK_ASSET)' '$$2 == f { print $$1 }' $(SHELLCHECK_SUMS)); \
 	if [ -z "$$expected" ]; then \
@@ -215,7 +246,9 @@ $(TOOLS_BIN)/shellcheck: $(SHELLCHECK_SUMS)
 		exit 1; \
 	fi; \
 	tar -xzf "$$tmp/$(SHELLCHECK_ASSET)" -C "$$tmp" 'shellcheck-$(SHELLCHECK_VERSION)/shellcheck'; \
-	install -m 0755 "$$tmp/shellcheck-$(SHELLCHECK_VERSION)/shellcheck" '$(TOOLS_BIN)/shellcheck'; \
+	install -m 0755 "$$tmp/shellcheck-$(SHELLCHECK_VERSION)/shellcheck" '$@.tmp'; \
+	mv -f '$@.tmp' '$@'; \
+	$(call link-tool,shellcheck,$@); \
 	printf ' ok, checksum verified\n'
 
 # ---------------------------------------------------------------------------
