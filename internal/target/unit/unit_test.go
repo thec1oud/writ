@@ -109,16 +109,20 @@ func TestRestarting(t *testing.T) {
 		// AND each other names the condition that failed
 	})
 
-	t.Run("only units the trust root names can be restarted", func(t *testing.T) {
-		t.Skip("drafted: restarts only the units the trust root names")
+	t.Run("only units the trust root names, and the host has installed, can be restarted", func(t *testing.T) {
+		t.Skip("drafted: restarts only named services the host has installed")
 
-		// GIVEN a trust root naming the service foo
-		// AND a restart step for bar, which it does not name
+		// GIVEN a trust root naming the services foo and baz
+		// AND a host on which an administrator installed foo but not baz
+		// AND restart steps for, one case each:
+		//   foo (runs),
+		//   bar, which the trust root does not name,
+		//   baz, which the host has not installed
 
 		// WHEN the step runs
 
-		// THEN it is refused, naming bar
-		// AND bar's state is unchanged
+		// THEN only foo's runs
+		// AND each refusal names the service and why
 	})
 }
 

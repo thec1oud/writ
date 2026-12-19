@@ -37,7 +37,8 @@ func TestDeploying(t *testing.T) {
 		// GIVEN a host foo in an environment of tier production
 		// AND builder bar bound there to provenance from the workflow baz
 		// AND an approved plan installing an artifact pushed by the OCI builder,
-		// signed with a key and carrying no provenance
+		// signed with a key and carrying no provenance, sent by a controller
+		// bypassing its own checks
 
 		// WHEN the plan is applied
 

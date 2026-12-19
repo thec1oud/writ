@@ -11,6 +11,7 @@ func TestPreflight(t *testing.T) {
 		//   distribution's package version where the distribution backports fixes,
 		//   does not keep its clock synchronised,
 		//   has no systemd,
+		//   runs a polkit version with a known vulnerability,
 		//   offers a writ-target binary whose Sigstore bundle does not verify
 		//   against the pinned trusted root,
 		//   offers a writ-target binary whose provenance names a workflow other

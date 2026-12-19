@@ -32,11 +32,14 @@ func TestApplying(t *testing.T) {
 		t.Skip("drafted: resumes rather than repeats an applied plan")
 
 		// GIVEN an approved plan foo applied as run bar
+		// AND, one case each:
+		//   no new approvals,
+		//   a full set of new approvals naming the run baz
 
 		// WHEN foo is applied again
 
-		// THEN run bar is resumed
-		// AND no second run of foo is started
+		// THEN in the first case run bar is resumed and no second run starts
+		// AND in the second a run baz of foo starts
 	})
 
 	t.Run("every step is journaled before and after it runs", func(t *testing.T) {
@@ -89,6 +92,17 @@ func TestTrustRoot(t *testing.T) {
 
 		// THEN in the first case it is made against version 2
 		// AND in the second it is refused, naming version 2
+	})
+
+	t.Run("an expired newest trust root stops planning and approving", func(t *testing.T) {
+		t.Skip("drafted: stops planning and approving on an expired trust root")
+
+		// GIVEN a verified chain whose newest version foo expired at bar
+		// AND a clock reading after bar
+
+		// WHEN a plan is made, and a plan is approved
+
+		// THEN both are refused, naming foo and bar
 	})
 
 	t.Run("hosts are given the trust-root versions they lack", func(t *testing.T) {

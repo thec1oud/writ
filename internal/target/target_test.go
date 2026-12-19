@@ -80,7 +80,7 @@ func TestVerifyingRequests(t *testing.T) {
 		// GIVEN a host that has seen epoch 3 for environment foo
 		// AND requests carrying epoch 9, one case each:
 		//   signed by bar, who may apply in foo,
-		//   signed by baz, who may only plan in foo
+		//   signed by baz, who may only inspect in foo
 
 		// WHEN each is handled
 
@@ -253,7 +253,7 @@ func TestResults(t *testing.T) {
 	t.Run("a result is read from the host's record, not from the unit", func(t *testing.T) {
 		t.Skip("drafted: reads a step's result from its record, not its unit")
 
-		// GIVEN step foo whose transient unit finished successfully and was unloaded
+		// GIVEN step foo whose unit finished successfully and was unloaded
 
 		// WHEN foo's result is asked for
 

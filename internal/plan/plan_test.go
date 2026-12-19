@@ -24,6 +24,7 @@ func TestHashing(t *testing.T) {
 		//   the spec's digest, an input, an artifact's digest,
 		//   a target added or removed, a step's parameter, a step's check,
 		//   a step's rerun rule, a step's undo, a step's precondition,
+		//   a step's access profile,
 		//   a step's batch, the expiry, a secret reference's pinned version,
 		//   the plan format version
 
@@ -233,16 +234,16 @@ func TestRendering(t *testing.T) {
 		// THEN it shows foo changing from bar to baz
 	})
 
-	t.Run("every exec step is shown verbatim with the access it declares", func(t *testing.T) {
-		t.Skip("drafted: shows every exec step verbatim with its declared access")
+	t.Run("every exec step is shown verbatim with its access profile and what it allows", func(t *testing.T) {
+		t.Skip("drafted: shows every exec step verbatim with its profile's access")
 
 		// GIVEN an exec step foo running the arguments bar and baz
-		// AND declaring the writable path qux
+		// AND naming the access profile qux, which adds the writable path quux
 
 		// WHEN the plan is rendered
 
 		// THEN it shows bar and baz as separate arguments, unquoted and unjoined
-		// AND it shows qux as access foo needs beyond the sandbox
+		// AND it shows qux and that it can write quux
 	})
 
 	t.Run("the plan's expiry and any run an approval is for are shown", func(t *testing.T) {
