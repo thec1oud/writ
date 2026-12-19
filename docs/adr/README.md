@@ -69,6 +69,7 @@ pull request that brings it, as the last change before merging, and its
 | [0051](0051-break-glass-when-no-hosted-build-can-be-had.md) | An artifact may come from anywhere and is trusted by its producer, checked on the host; production requires Sigstore-signed provenance or a declared break-glass | Accepted |
 | [0052](0052-trust-root-with-reading-and-break-glass-actions.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including reading and break-glass | Accepted |
 | [0053](0053-three-milestones-with-break-glass-in-the-first.md) | writ is built in three milestones; the first verifies provenance for production and has break-glass | Accepted |
+| [0054](0054-libraries-for-specs-and-canonical-json.md) | The standard library canonicalizes and decodes JSON; go.yaml.in/yaml/v4, santhosh-tekuri/jsonschema and invopop/jsonschema read and check specs | Proposed |
 
 ## Writing one
 
