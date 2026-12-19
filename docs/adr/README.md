@@ -70,6 +70,7 @@ pull request that brings it, as the last change before merging, and its
 | [0052](0052-trust-root-with-reading-and-break-glass-actions.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including reading and break-glass | Accepted |
 | [0053](0053-three-milestones-with-break-glass-in-the-first.md) | writ is built in three milestones; the first verifies provenance for production and has break-glass | Accepted |
 | [0054](0054-libraries-for-specs-and-canonical-json.md) | The standard library canonicalizes and decodes JSON; go.yaml.in/yaml/v4, santhosh-tekuri/jsonschema and invopop/jsonschema read and check specs | Proposed |
+| [0055](0055-the-spec-format.md) | The spec declares services, steps as a graph, and environments; trust stays in the trust root | Proposed |
 
 ## Writing one
 
