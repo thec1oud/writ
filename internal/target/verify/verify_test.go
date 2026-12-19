@@ -56,6 +56,7 @@ func TestSigstoreBundles(t *testing.T) {
 		//   all of them (accepted),
 		//   another issuer,
 		//   the repository name baz with another identifier,
+		//   the owner's name with another owner identifier,
 		//   another workflow file in baz,
 		//   the workflow qux at another ref,
 		//   a self-hosted runner, where the binding does not allow one
@@ -83,6 +84,7 @@ func TestSigstoreBundles(t *testing.T) {
 
 		// GIVEN, one case each:
 		//   a binding requiring transparency-log inclusion, and a bundle without it,
+		//   a binding requiring a signed certificate timestamp, and a certificate without one,
 		//   a binding requiring a timestamp authority's timestamp, and a bundle without it,
 		//   a bundle whose only time is one the signer states
 
@@ -129,6 +131,7 @@ func TestProvenance(t *testing.T) {
 		//   subject digest is not qux's,
 		//   build type is not the bound one,
 		//   workflow or ref in its external parameters differs from bar or baz,
+		//   external parameters hold a field the binding does not recognise,
 		//   source commit is missing
 
 		// WHEN qux's provenance is verified
@@ -138,15 +141,19 @@ func TestProvenance(t *testing.T) {
 		// AND each refusal names the field that did not match
 	})
 
-	t.Run("the builder's identity comes from the signing certificate, not the statement", func(t *testing.T) {
-		t.Skip("drafted: takes the builder's identity from the signature, not the statement")
+	t.Run("the builder is identified by its signing certificate together with an accepted builder.id", func(t *testing.T) {
+		t.Skip("drafted: identifies the builder by certificate and builder.id together")
 
-		// GIVEN builder foo bound to the workflow bar
-		// AND provenance claiming bar as its builder, signed by a certificate issued to the workflow baz
+		// GIVEN builder foo bound to the workflow bar and the builder.id baz
+		// AND provenance, one case each:
+		//   signed by a certificate issued to bar, claiming baz (accepted),
+		//   signed by a certificate issued to the workflow qux, claiming baz,
+		//   signed by a certificate issued to bar, claiming the builder.id quux
 
 		// WHEN it is verified
 
-		// THEN it is refused, naming baz
+		// THEN only the first is accepted
+		// AND each refusal names the identity that did not match
 	})
 
 	t.Run("verified provenance reports the commit and workflow for the approver to see", func(t *testing.T) {
