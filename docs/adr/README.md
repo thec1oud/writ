@@ -59,6 +59,11 @@ pull request that brings it, as the last change before merging, and its
 | [0041](0041-builders-and-fixed-verifiers-provenance-for-production.md) | Builders produce artifacts by digest; fixed verifiers on the host check them, and production requires Sigstore-signed provenance | Proposed |
 | [0042](0042-three-milestones-with-provenance-in-the-first.md) | writ is built in three milestones, and the first verifies provenance for production | Proposed |
 | [0043](0043-pinned-tools-are-named-by-a-hash-of-their-pin.md) | Each pinned tool is installed under a name that carries a hash of its pin | Accepted |
+| [0044](0044-steps-run-as-instances-of-administrator-installed-templates.md) | `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them | Proposed |
+| [0045](0045-trust-root-rotated-as-tuf-roots-are-with-an-inspect-action.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including an action for reading | Proposed |
+| [0046](0046-approvals-are-signed-attestations-that-may-name-a-run.md) | An approval is a signed in-toto attestation over the plan hash, and may name the run it allows | Proposed |
+| [0047](0047-the-controller-verifies-the-trust-root-from-a-pinned-version.md) | The controller keeps the trust root's versions in the store and verifies them from a version pinned at `writ init` | Proposed |
+| [0048](0048-a-plans-lifetime-is-declared-and-capped-per-tier.md) | A plan's lifetime is declared in the spec and capped per tier by the trust root | Proposed |
 
 ## Writing one
 

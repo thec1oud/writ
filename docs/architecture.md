@@ -91,8 +91,9 @@ does not trust the machine that sent it work.
    or host, and recorded before and after it happens in a journal that is
    chained and signed, and on a team store kept on write-once storage.
 10. **Nothing on the host runs with more privilege than it needs**:
-    `writ-target` is unprivileged, steps are sandboxed, releases are read-only
-    to their services (ADR 0038).
+    `writ-target` is unprivileged, steps run as instances of templates an
+    administrator installed, releases are read-only to their services
+    (ADR 0044).
 
 ## The shape
 
@@ -110,7 +111,7 @@ does not trust the machine that sent it work.
  │                                         ├─ fixed verifiers (digest, signatures, provenance)
  │                                         ├─ secret fetchers: SOPS (host age key), OpenBao (host identity)
  │                                         ├─ lease epoch, nonces, freeze marker
- │                                         └─ steps as sandboxed transient units → signed result records
+ │                                         └─ steps as instances of admin-installed templates → signed result records
 ```
 
 ### The controller and its API
@@ -146,19 +147,24 @@ request it:
 3. refuses anything while the environment is frozen or its trust root has
    expired;
 4. reads the secrets the plan references, itself (see Secrets);
-5. runs the step as a **sandboxed systemd transient unit**, which outlives the
-   SSH session, and writes the step's result to its own record, signed with
-   the host's key;
-6. reports results when asked, so a controller that lost the connection, or a
-   different machine resuming the run, collects them afterwards.
+5. runs the step as an **instance of the template unit of the access profile
+   the step names**, which outlives the SSH session, and writes the step's
+   result to its own record, signed with the host's key;
+6. reports results when asked (the `inspect` action), so a controller that
+   lost the connection, or a different machine resuming the run, collects them
+   afterwards.
 
-It runs as an **unprivileged deploy user**; a polkit rule lets it manage only
-`writ-*` units and the services the trust root names. writ never writes unit
-files: services and the paths they read are installed by an administrator.
-Releases are read-only to the services that run them, archives are extracted
-without leaving the release directory, and a release's digest is checked again
-before every switch
-([ADR 0038](adr/0038-writ-target-runs-unprivileged-and-steps-are-sandboxed.md)).
+It runs as an **unprivileged deploy user**. Each access profile is a template
+unit an administrator installed, fixing the user, sandbox and access of every
+step that uses it. A polkit rule lets the deploy user start and stop instances
+of those templates and start, stop and restart the services the trust root
+names, and nothing else: no other verb, no unit files and no transient units,
+since polkit cannot see a transient unit's properties and the grant would be
+root. writ never writes unit files: templates, services and the paths they
+read are installed by an administrator. Releases are read-only to the services
+that run them, archives are extracted without leaving the release directory,
+and a release's digest is checked again before every switch
+([ADR 0044](adr/0044-steps-run-as-instances-of-administrator-installed-templates.md)).
 
 `writ init-target`, run by an administrator, verifies `writ-target` against
 writ's release signature and provenance, installs it with the first trust root,
@@ -192,7 +198,10 @@ serialisation (RFC 8785) of a versioned plan format holding:
 - **each step's precondition**, as an assertion about the target ("foo runs
   release X");
 - the hash of the plan's own rollback plan, from the second milestone;
-- an expiry.
+- an expiry, from the lifetime the spec declares for the environment and no
+  later than its tier's cap in the trust root allows, judged on the host from
+  when it first saw the plan
+  ([ADR 0048](adr/0048-a-plans-lifetime-is-declared-and-capped-per-tier.md)).
 
 The plan is stored in its canonical form and hashed over exactly those bytes,
 so no two readers can see different plans behind one hash. An approved plan
@@ -208,7 +217,9 @@ An approval is an **in-toto Statement whose subject is the plan hash, in a DSSE
 envelope**, the format cosign and SLSA use. Signers are pluggable: an SSH key
 first, then Sigstore keyless through an OIDC identity, and KMS or file keys for
 sites that work offline. The host checks the signatures and the signers against
-its trust root ([ADR 0021](adr/0021-approvals-are-signed-attestations.md)).
+its trust root. An approval naming no run is consumed by the first run of its
+plan; a second run needs a new set of approvals naming it
+([ADR 0046](adr/0046-approvals-are-signed-attestations-that-may-name-a-run.md)).
 
 **What is signed is what is seen.** The approving command computes the hash
 itself from the plan's bytes, never signs a hash it was given, and renders the
@@ -228,12 +239,19 @@ Each host holds a **trust root**: a versioned document with a fixed typed
 schema (policy admins and their threshold, signers, identities and their kinds,
 environments with their required tier, hosts with their keys, the
 `writ-release` identity, the Sigstore trusted roots it accepts, builders and
-the verifier each is bound to per environment, revocations) and a set of
-**Cedar** policies for who may do what. `writ init-target` installs the first
-version. Each later version must be signed by a threshold of the *current*
-version's admins, and a host refuses a version lower than the one it holds:
-the root rotation of The Update Framework
-([ADR 0022](adr/0022-trust-root-rotated-by-quorum-with-cedar-policy.md)).
+the verifier each is bound to per environment, the access profiles steps may
+use, each tier's longest plan lifetime, revocations) and a set of **Cedar**
+policies for who may do what, reading included (`inspect`). `writ init-target`
+installs the first version. Version N+1 must be signed by a threshold of
+version N's admins and by a threshold of its own, and be exactly N+1: the root
+rotation of The Update Framework
+([ADR 0045](adr/0045-trust-root-rotated-as-tuf-roots-are-with-an-inspect-action.md)).
+
+The controller needs the trust root too, to show tiers and `solo: true` and to
+check approvals before reaching a host. It keeps every version in the store and
+walks the chain by the same rules from a version pinned at `writ init`, as a TUF
+client does, and passes hosts the versions they lack
+([ADR 0047](adr/0047-the-controller-verifies-the-trust-root-from-a-pinned-version.md)).
 
 A deploy can therefore never change whom a host trusts. Each version expires,
 so a stale root cannot be kept in force by withholding its successor, and
@@ -257,7 +275,7 @@ Every step has a precondition, an action, a check, a rerun rule and an undo
   time after the switch and its health check passes; check over HTTP, TCP or a
   command.
 - **`exec` steps** run a user's command, as an argument list, never through a
-  shell string, sandboxed. Each declares its check and `rerun: safe | unsafe`.
+  shell string, under the access profile they name (ADR 0044). Each declares its check and `rerun: safe | unsafe`.
   Policy can forbid them in an environment or require more approvals for them.
 - **Rollout batches:** per-target steps run in the batches the plan declares,
   with a pause between them and a number of failures that halts the run.
@@ -432,16 +450,16 @@ would be attacked. The design answers in layers:
 
 | Threat | Answer |
 |---|---|
-| A compromised deploying machine, CI job, plugin or AI agent | It holds no production secrets (ADR 0030); the host acts only on signed requests and approved plans (ADRs 0037, 0021) |
+| A compromised deploying machine, CI job, plugin or AI agent | It holds no production secrets (ADR 0030); the host acts only on signed requests and approved plans (ADRs 0037, 0046) |
 | A stolen deploy key or store credential | Transport and storage only; neither authorises anything on a host |
 | A stolen signing key used with a backdated time | Signature times come from an observer, never the signer (ADR 0040) |
 | A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest; in production, Sigstore-signed provenance from a builder bound to repository, workflow, ref and hosted runner, with an observer timestamp; revocation (ADR 0041) |
 | A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0019) |
-| An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADR 0021) |
+| An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADR 0046) |
 | One phished approver | Two distinct people for production by default, production marked by a required tier in the trust root (ADRs 0031, 0039) |
 | Replay and downgrade | Approved plans run once; nonces; rollback valid only while its release runs (ADRs 0028, 0037) |
 | A prompt-injected AI agent | Cannot approve, thaw, unlock or apply unapproved work to production, enforced on the host (ADR 0031) |
-| A malicious or buggy step | Sandboxed, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0027, 0038) |
+| A malicious or buggy step | Run under an administrator-installed profile, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0027, 0044) |
 | History rewritten | Chained, signed events on write-once storage (ADR 0032) |
 | SSH itself | Forced command with every forwarding disabled, public keys only, minimum OpenSSH, pinned host keys (ADR 0019) |
 | Parser and display tricks | Strict decoders, canonical bytes signed, invisible characters refused (ADRs 0020, 0033) |
