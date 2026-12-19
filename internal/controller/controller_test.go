@@ -300,14 +300,16 @@ func TestControlling(t *testing.T) {
 }
 
 func TestOutput(t *testing.T) {
-	t.Run("step output is masked again before it reaches the journal", func(t *testing.T) {
-		t.Skip("drafted: masks step output again before journaling it")
+	t.Run("step output is journaled as the host masked it, and no secret value reaches the controller", func(t *testing.T) {
+		t.Skip("drafted: journals host-masked output and never receives a value")
 
 		// GIVEN a run delivering the secret foo, whose value is bar
-		// AND a host that returned output holding bar unmasked
+		// AND a step printing bar
+		// AND a recording of every message between the controller and the host
 
-		// WHEN the output is journaled
+		// WHEN the run finishes
 
-		// THEN bar appears in no event
+		// THEN the journaled output holds the marker where the step printed bar
+		// AND bar appears in no recorded message and no event
 	})
 }

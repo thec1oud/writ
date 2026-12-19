@@ -80,15 +80,29 @@ func TestDelivering(t *testing.T) {
 		t.Skip("drafted: delivers each secret in its declared mode only")
 
 		// GIVEN the secret foo for the service bar, one case each:
-		//   credential: encrypted at rest with systemd-creds, read from $CREDENTIALS_DIRECTORY,
+		//   credential, on systemd 256 or later: encrypted at rest through
+		//   io.systemd.Credentials.Encrypt, loaded with LoadCredentialEncrypted=,
+		//   credential, on systemd 255: a file only the deploy user can read,
+		//   loaded with LoadCredential=,
 		//   file: a file readable only by bar's user,
 		//   env: an EnvironmentFile with mode 0600
 
 		// WHEN foo is delivered
 
-		// THEN bar can read foo's value in that mode
-		// AND no other user can
+		// THEN bar can read foo's value in that mode, from $CREDENTIALS_DIRECTORY for credentials
+		// AND no other user can, apart from the deploy user for an unencrypted credential file
 		// AND the value is never in a process's arguments
+	})
+
+	t.Run("a credential not encrypted at rest is reported, so the plan can mark it", func(t *testing.T) {
+		t.Skip("drafted: reports whether credentials are encrypted at rest on the host")
+
+		// GIVEN hosts foo, on systemd 256, and bar, on systemd 255
+
+		// WHEN each is inspected for its secret delivery
+
+		// THEN foo reports credentials encrypted at rest
+		// AND bar reports them not encrypted at rest
 	})
 
 	t.Run("every delivered value is registered for masking", func(t *testing.T) {

@@ -282,6 +282,7 @@ func TestRendering(t *testing.T) {
 
 		// GIVEN one case each:
 		//   a plan delivering secret foo in env mode,
+		//   a plan delivering secret foo as a credential to a host that cannot encrypt it at rest,
 		//   an environment whose trust root sets solo: true
 
 		// WHEN the plan is rendered

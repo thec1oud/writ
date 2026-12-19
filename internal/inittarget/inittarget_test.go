@@ -7,7 +7,8 @@ func TestPreflight(t *testing.T) {
 		t.Skip("drafted: refuses a host failing a precondition before installing")
 
 		// GIVEN a host foo that, one case each:
-		//   runs an OpenSSH older than writ's minimum,
+		//   runs an OpenSSH package without a fix writ requires, judged by its
+		//   distribution's package version where the distribution backports fixes,
 		//   does not keep its clock synchronised,
 		//   has no systemd,
 		//   offers a writ-target binary whose Sigstore bundle does not verify
@@ -25,6 +26,18 @@ func TestPreflight(t *testing.T) {
 }
 
 func TestInstalling(t *testing.T) {
+	t.Run("a distribution package that carries the required fixes is accepted whatever its upstream version", func(t *testing.T) {
+		t.Skip("drafted: judges OpenSSH by distribution package version")
+
+		// GIVEN a host foo whose OpenSSH reports an upstream version older than
+		// the one where a required fix was released
+		// AND foo's distribution package version is one writ lists as carrying that fix
+
+		// WHEN init-target runs its preflight on foo
+
+		// THEN OpenSSH is accepted
+	})
+
 	t.Run("the deploy user is unprivileged", func(t *testing.T) {
 		t.Skip("drafted: makes the deploy user unprivileged")
 
@@ -66,27 +79,30 @@ func TestInstalling(t *testing.T) {
 		// AND the list of units the deploy user may manage is a file only root can write
 	})
 
-	t.Run("the deploy key's line forces writ-target with every forwarding disabled", func(t *testing.T) {
+	t.Run("the deploy key's line forces writ-target by its absolute path with every forwarding disabled", func(t *testing.T) {
 		t.Skip("drafted: installs the forced-command key line exactly")
 
 		// GIVEN the deploy public key foo
+		// AND writ-target installed at the absolute path bar
 
-		// WHEN init-target installs it
+		// WHEN init-target installs foo
 
 		// THEN authorized_keys holds foo with exactly the options
-		//   command="writ-target",restrict,no-port-forwarding,
+		//   command="bar",restrict,no-port-forwarding,
 		//   no-agent-forwarding,no-X11-forwarding,no-pty
 	})
 
-	t.Run("the sshd block for the deploy user allows public keys only and no forwarding", func(t *testing.T) {
+	t.Run("the sshd block for the deploy user allows public keys only, no forwarding and no tunnels", func(t *testing.T) {
 		t.Skip("drafted: installs the sshd block for the deploy user")
 
 		// GIVEN the deploy user foo
+		// AND a host whose global sshd configuration sets PermitTunnel yes
 
 		// WHEN init-target runs
 
 		// THEN sshd's effective configuration for foo, read with sshd -T, has
-		//   AuthenticationMethods publickey, DisableForwarding yes, PermitTTY no
+		//   AuthenticationMethods publickey, DisableForwarding yes,
+		//   PermitTunnel no, PermitTTY no
 	})
 
 	t.Run("the host's keys are created and listed for the trust root", func(t *testing.T) {
