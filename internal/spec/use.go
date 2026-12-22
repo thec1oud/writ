@@ -3,8 +3,6 @@ package spec
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"sort"
-	"strconv"
 )
 
 // ActivateOrDefault returns how the service is activated: restart unless the
@@ -84,7 +82,7 @@ func (decoded Decoded) ResolveInputs(given map[string]string) (Values, error) {
 		values[name] = defaultText(input.Default)
 	}
 	if len(problems) > 0 {
-		sort.Slice(problems, func(i, j int) bool { return problems[i].Path < problems[j].Path })
+		sortProblems(problems)
 		return nil, &Error{Problems: problems}
 	}
 	return values, nil
@@ -108,8 +106,7 @@ func (values Values) Arguments(arguments []Argument) []string {
 func textMatches(value, want string) bool {
 	switch want {
 	case "integer":
-		_, err := strconv.ParseInt(value, 10, 64)
-		return err == nil
+		return safeInteger(value)
 	case "boolean":
 		return value == "true" || value == "false"
 	}

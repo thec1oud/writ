@@ -24,7 +24,7 @@
             "type": "integer"
           },
           "type": "array",
-          "description": "Sizes are the batch sizes in order; the last repeats."
+          "description": "Sizes are the batch sizes in order; the last repeats. One target at a\ntime when not given."
         },
         "pause": {
           "type": "string",
@@ -32,7 +32,7 @@
         },
         "max_failures": {
           "type": "integer",
-          "description": "MaxFailures is how many targets may fail before the run halts."
+          "description": "MaxFailures is how many targets may fail before the run halts; 0, the\nfirst failure halting it, when not given."
         }
       },
       "additionalProperties": false,
@@ -74,7 +74,7 @@
         },
         "interval": {
           "type": "string",
-          "description": "Interval is how long to wait between attempts."
+          "description": "Interval is how long to wait between attempts; 2s when not given."
         },
         "timeout": {
           "type": "string",
@@ -83,6 +83,9 @@
       },
       "additionalProperties": false,
       "type": "object",
+      "required": [
+        "timeout"
+      ],
       "description": "Check is one of an HTTP request, a TCP connection or a command, tried at an interval until it passes or its timeout passes."
     },
     "Environment": {
@@ -241,7 +244,7 @@
             "type": "string"
           },
           "type": "array",
-          "description": "Units are the systemd units an administrator installed for it."
+          "description": "Units are the systemd service units an administrator installed for it;\nat least one unless it is activated by none."
         },
         "activate": {
           "type": "string",

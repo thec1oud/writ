@@ -2,11 +2,15 @@ package spec
 
 import (
 	"encoding/json/jsontext"
+	json "encoding/json/v2"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"path"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -15,9 +19,16 @@ import (
 // their fixed order (ADR 0056).
 var builtInSteps = []string{"receive", "install", "switch", "activate", "check"}
 
+// BuiltInProfile is the access profile built-in steps run under, which no
+// exec step may name (ADR 0057).
+const BuiltInProfile = "builtin"
+
 var (
 	nameGrammar     = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
 	variableGrammar = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	// serviceUnit is a systemd service unit's name, template instances
+	// included (systemd.unit(5)).
+	serviceUnit = regexp.MustCompile(`^[A-Za-z0-9:_.\\-]+(@[A-Za-z0-9:_.\\-]*)?\.service$`)
 )
 
 // checker collects every problem a schema cannot express.
@@ -31,6 +42,7 @@ func check(spec *Spec, fragments map[string][]byte) error {
 	inspection := &checker{spec: spec, fragments: fragments}
 	inspection.names()
 	inspection.inputs()
+	inspection.secrets()
 	inspection.artifacts()
 	inspection.services()
 	inspection.steps()
@@ -38,7 +50,7 @@ func check(spec *Spec, fragments map[string][]byte) error {
 	if len(inspection.problems) == 0 {
 		return nil
 	}
-	sort.SliceStable(inspection.problems, func(i, j int) bool { return inspection.problems[i].Path < inspection.problems[j].Path })
+	sortProblems(inspection.problems)
 	return &Error{Problems: inspection.problems}
 }
 
@@ -104,9 +116,23 @@ func matchesType(value jsontext.Value, want string) bool {
 	case 't', 'f':
 		return want == "boolean"
 	case '0':
-		return want == "integer" && !strings.ContainsAny(string(value), ".eE")
+		return want == "integer" && safeInteger(string(value))
 	}
 	return false
+}
+
+// safeInteger reports whether text is an integer within ±(2^53−1), the range
+// I-JSON keeps exact, so it survives into a canonical plan (RFC 7493, ADR
+// 0054).
+func safeInteger(text string) bool {
+	number, err := strconv.ParseInt(text, 10, 64)
+	return err == nil && number >= -(1<<53-1) && number <= 1<<53-1
+}
+
+func (c *checker) secrets() {
+	for name, secret := range c.spec.Secrets {
+		c.name(joinPath(joinPath("secrets", name), "store"), secret.Store)
+	}
 }
 
 func (c *checker) artifacts() {
@@ -126,6 +152,7 @@ func (c *checker) artifacts() {
 // with validates a plugin's own fields against its fragment, and only them:
 // a fragment never sees, so can never change, writ's own fields (ADR 0055).
 func (c *checker) with(at, plugin string, fields jsontext.Value) {
+	c.references(at, fields)
 	fragment, known := c.fragments[plugin]
 	if !known {
 		if len(fields) > 0 {
@@ -158,7 +185,15 @@ func (c *checker) services() {
 		at := joinPath("services", name)
 		c.artifact(joinPath(at, "artifact"), service.Artifact)
 		c.roles(joinPath(at, "roles"), service.Roles)
-		c.secretUses(joinPath(at, "secrets"), service.Secrets)
+		if service.ActivateOrDefault() != "none" && len(service.Units) == 0 {
+			c.add(joinPath(at, "units"), "missing; a service activated by "+service.ActivateOrDefault()+" names the units to "+service.ActivateOrDefault())
+		}
+		for index, unit := range service.Units {
+			if !serviceUnit.MatchString(unit) {
+				c.add(fmt.Sprintf("%s[%d]", joinPath(at, "units"), index), "a systemd service unit's name, ending in .service")
+			}
+		}
+		c.secretUses(joinPath(at, "secrets"), service.Secrets, nil)
 		c.check(joinPath(at, "health"), service.Health, true)
 		c.edges(at, service.Before, service.After)
 	}
@@ -172,6 +207,9 @@ func (c *checker) steps() {
 			c.artifact(joinPath(at, "artifact"), step.Artifact)
 		}
 		c.name(joinPath(at, "profile"), step.Profile)
+		if step.Profile == BuiltInProfile {
+			c.add(joinPath(at, "profile"), "the built-in profile is for built-in steps only")
+		}
 		switch step.Scope {
 		case "release":
 			if step.Runner == nil {
@@ -198,7 +236,7 @@ func (c *checker) steps() {
 			}
 			c.argument(joinPath(joinPath(at, "env"), variable), value)
 		}
-		c.secretUses(joinPath(at, "secrets"), step.Secrets)
+		c.secretUses(joinPath(at, "secrets"), step.Secrets, step.Env)
 		c.check(joinPath(at, "check"), step.Check, named)
 		c.positive(joinPath(at, "timeout"), step.Timeout)
 		if !step.Undo.None {
@@ -243,6 +281,9 @@ func (c *checker) environments() {
 		}
 		for target, details := range environment.Targets {
 			c.name(joinPath(joinPath(at, "targets"), target), target)
+			if strings.TrimSpace(details.Address) == "" {
+				c.add(joinPath(joinPath(joinPath(at, "targets"), target), "address"), "missing")
+			}
 			c.roles(joinPath(joinPath(joinPath(at, "targets"), target), "roles"), details.Roles)
 		}
 		for secret, source := range environment.Secrets {
@@ -269,8 +310,21 @@ func (c *checker) roles(at string, roles []string) {
 	}
 }
 
-func (c *checker) secretUses(at string, uses map[string]SecretUse) {
-	for secret, use := range uses {
+// secretUses checks how one consumer receives its secrets: each in one form,
+// and no two in the same credential, file or variable, nor in a variable its
+// own env already sets.
+func (c *checker) secretUses(at string, uses map[string]SecretUse, env map[string]Argument) {
+	taken := map[Form]string{}
+	for variable := range env {
+		taken[Form{Kind: Variable, Name: variable}] = "env." + variable
+	}
+	for _, secret := range keys(uses) {
+		use := uses[secret]
+		if form := use.FormFor(secret); taken[form] != "" {
+			c.add(joinPath(at, secret), "is received as the same "+string(form.Kind)+" as "+taken[form])
+		} else {
+			taken[form] = joinPath("secrets", secret)
+		}
 		useAt := joinPath(at, secret)
 		if _, known := c.spec.Secrets[secret]; !known {
 			c.add(useAt, "names a secret the spec does not declare")
@@ -326,14 +380,53 @@ func (c *checker) argument(at string, argument Argument) {
 	}
 }
 
+// references checks every input reference in a plugin's fields: an object
+// whose only member is input, naming an input the spec declares (ADR 0055).
+func (c *checker) references(at string, fields jsontext.Value) {
+	if len(fields) == 0 {
+		return
+	}
+	var tree any
+	if err := json.Unmarshal(fields, &tree); err != nil {
+		return
+	}
+	var walk func(string, any)
+	walk = func(at string, value any) {
+		switch value := value.(type) {
+		case map[string]any:
+			if name, isReference := value["input"].(string); isReference && len(value) == 1 {
+				if _, known := c.spec.Inputs[name]; !known {
+					c.add(at, "names an input the spec does not declare")
+				}
+				return
+			}
+			for _, key := range keys(value) {
+				walk(joinPath(at, key), value[key])
+			}
+		case []any:
+			for index, item := range value {
+				walk(fmt.Sprintf("%s[%d]", at, index), item)
+			}
+		}
+	}
+	walk(at, tree)
+}
+
 // check checks one health check or step check: exactly one way of checking.
 func (c *checker) check(at string, check Check, namesArtifact bool) {
 	ways := 0
 	if check.HTTP != nil {
 		ways++
+		if parsed, err := url.Parse(check.HTTP.URL); err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			c.add(joinPath(joinPath(at, "http"), "url"), "an http or https URL with a host")
+		}
 	}
 	if check.TCP != nil {
 		ways++
+		host, port, err := net.SplitHostPort(check.TCP.Address)
+		if number, portErr := strconv.Atoi(port); err != nil || host == "" || portErr != nil || number < 1 || number > 65535 {
+			c.add(joinPath(joinPath(at, "tcp"), "address"), "a host and a port, such as localhost:8080")
+		}
 	}
 	if check.Command != nil {
 		ways++
@@ -342,6 +435,7 @@ func (c *checker) check(at string, check Check, namesArtifact bool) {
 	if ways != 1 {
 		c.add(at, "names exactly one of http, tcp or command")
 	}
+	c.positive(joinPath(at, "timeout"), check.Timeout)
 }
 
 func (c *checker) positive(at string, duration Duration) {

@@ -3,7 +3,6 @@ package spec
 import (
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
-	"errors"
 	"time"
 )
 
@@ -77,7 +76,8 @@ type Service struct {
 	Artifact string `json:"artifact"`
 	// Roles are the roles of the targets the service runs on.
 	Roles []string `json:"roles" jsonschema:"minItems=1"`
-	// Units are the systemd units an administrator installed for it.
+	// Units are the systemd service units an administrator installed for it;
+	// at least one unless it is activated by none.
 	Units []string `json:"units,omitzero"`
 	// Activate is how the service is brought onto a new release.
 	Activate string `json:"activate,omitzero" jsonschema:"enum=restart,enum=reload,enum=none"`
@@ -143,10 +143,22 @@ type Check struct {
 	TCP *TCPCheck `json:"tcp,omitzero"`
 	// Command runs an argument list and expects it to exit 0.
 	Command []Argument `json:"command,omitzero"`
-	// Interval is how long to wait between attempts.
+	// Interval is how long to wait between attempts; 2s when not given.
 	Interval Duration `json:"interval,omitzero"`
 	// Timeout is how long to keep trying.
-	Timeout Duration `json:"timeout,omitzero"`
+	Timeout Duration `json:"timeout"`
+}
+
+// DefaultInterval is how long a check waits between attempts when its spec
+// gives no interval (ADR 0055).
+const DefaultInterval = 2 * time.Second
+
+// IntervalOrDefault returns the check's interval, or DefaultInterval.
+func (check Check) IntervalOrDefault() time.Duration {
+	if check.Interval.Duration == 0 {
+		return DefaultInterval
+	}
+	return check.Interval.Duration
 }
 
 // HTTPCheck requests a URL and expects a status.
@@ -176,14 +188,34 @@ type Environment struct {
 	Targets map[string]Target `json:"targets"`
 }
 
-// Batches is how switch, activation and check roll out over targets.
+// Batches is how switch, activation and check roll out over targets. With
+// nothing given, one target at a time, with no pause, halting at the first
+// failure (ADR 0055).
 type Batches struct {
-	// Sizes are the batch sizes in order; the last repeats.
+	// Sizes are the batch sizes in order; the last repeats. One target at a
+	// time when not given.
 	Sizes []int `json:"sizes,omitzero"`
 	// Pause is how long to wait between batches.
 	Pause Duration `json:"pause,omitzero"`
-	// MaxFailures is how many targets may fail before the run halts.
+	// MaxFailures is how many targets may fail before the run halts; 0, the
+	// first failure halting it, when not given.
 	MaxFailures *int `json:"max_failures,omitzero"`
+}
+
+// SizesOrDefault returns the batch sizes, or one target at a time.
+func (batches Batches) SizesOrDefault() []int {
+	if len(batches.Sizes) == 0 {
+		return []int{1}
+	}
+	return batches.Sizes
+}
+
+// MaxFailuresOrDefault returns how many targets may fail, or 0.
+func (batches Batches) MaxFailuresOrDefault() int {
+	if batches.MaxFailures == nil {
+		return 0
+	}
+	return *batches.MaxFailures
 }
 
 // Target is how to reach one host of an environment.
@@ -195,6 +227,11 @@ type Target struct {
 	// Roles are the roles the target has.
 	Roles []string `json:"roles,omitzero"`
 }
+
+// ruleError is a rule a value broke, said without the value.
+type ruleError string
+
+func (rule ruleError) Error() string { return string(rule) }
 
 // Argument is one item of an argument list or an env value: a literal string,
 // or a reference to an input, given in YAML as {input: name}. A string is
@@ -222,8 +259,8 @@ func (argument *Argument) UnmarshalJSON(data []byte) error {
 	var reference struct {
 		Input string `json:"input"`
 	}
-	if err := json.Unmarshal(data, &reference, json.RejectUnknownMembers(true)); err != nil {
-		return errors.New("an argument is a string or {input: <name>}")
+	if err := json.Unmarshal(data, &reference, json.RejectUnknownMembers(true)); err != nil || reference.Input == "" {
+		return ruleError("an argument is a string or {input: <name>}")
 	}
 	argument.Input = reference.Input
 	return nil
@@ -256,7 +293,7 @@ func (undo *Undo) UnmarshalJSON(data []byte) error {
 	if len(data) > 0 && data[0] == '"' {
 		var word string
 		if err := json.Unmarshal(data, &word); err != nil || word != "none" {
-			return errors.New(`undo is "none" or {run, check}`)
+			return ruleError(`undo is "none" or {run, check}`)
 		}
 		undo.None = true
 		return nil
@@ -266,7 +303,7 @@ func (undo *Undo) UnmarshalJSON(data []byte) error {
 		Check Check      `json:"check"`
 	}
 	if err := json.Unmarshal(data, &command, json.RejectUnknownMembers(true)); err != nil {
-		return errors.New(`undo is "none" or {run, check}`)
+		return ruleError(`undo is "none" or {run, check}`)
 	}
 	undo.Run, undo.Check = command.Run, command.Check
 	return nil
@@ -286,14 +323,14 @@ func (duration Duration) MarshalJSON() ([]byte, error) {
 func (duration *Duration) UnmarshalJSON(data []byte) error {
 	var text string
 	if err := json.Unmarshal(data, &text); err != nil {
-		return errors.New("a duration is a string such as 30s or 4h")
+		return ruleError("a duration is a string such as 30s or 4h")
 	}
 	parsed, err := time.ParseDuration(text)
 	if err != nil {
-		return errors.New("not a duration such as 30s or 4h")
+		return ruleError("not a duration such as 30s or 4h")
 	}
 	if parsed < 0 {
-		return errors.New("a duration cannot be negative")
+		return ruleError("a duration cannot be negative")
 	}
 	duration.Duration = parsed
 	return nil

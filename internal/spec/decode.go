@@ -79,12 +79,16 @@ type Decoded struct {
 }
 
 // ResolvePath returns path resolved against the spec's own directory, never
-// the working directory. An absolute path is returned as it is.
-func (decoded Decoded) ResolvePath(path string) string {
+// the working directory. An absolute path is returned as it is. A spec read
+// with no directory known cannot resolve a relative path.
+func (decoded Decoded) ResolvePath(path string) (string, error) {
 	if filepath.IsAbs(path) {
-		return filepath.Clean(path)
+		return filepath.Clean(path), nil
 	}
-	return filepath.Join(decoded.directory, path)
+	if !filepath.IsAbs(decoded.directory) {
+		return "", errors.New("spec: a relative path needs the spec's own directory, and none is known")
+	}
+	return filepath.Join(decoded.directory, path), nil
 }
 
 // ReadFile decodes the spec at path, with relative paths resolving against
@@ -95,7 +99,11 @@ func ReadFile(path string, options Options) (Decoded, error) {
 		return Decoded{}, fmt.Errorf("spec: opening: %w", err)
 	}
 	defer func() { _ = file.Close() }()
-	options.Directory = filepath.Dir(path)
+	directory, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return Decoded{}, fmt.Errorf("spec: locating: %w", err)
+	}
+	options.Directory = directory
 	return Decode(file, options)
 }
 
@@ -139,10 +147,20 @@ func Decode(reader io.Reader, options Options) (Decoded, error) {
 	return Decoded{Spec: &spec, directory: options.Directory}, nil
 }
 
-// semanticReason says what a decoding error found, without its value.
+// refuseLoading refuses every URL a schema refers to.
+type refuseLoading struct{}
+
+func (refuseLoading) Load(string) (any, error) {
+	return nil, errors.New("a schema may not refer to another document")
+}
+
+// semanticReason says what a decoding error found, without its value: the
+// reason one of this package's own types gives, which never holds one, or a
+// fixed reason, since the decoder's own messages may quote what they read.
 func semanticReason(err *json.SemanticError) string {
-	if err.Err != nil {
-		return err.Err.Error()
+	var rule ruleError
+	if errors.As(err.Err, &rule) {
+		return string(rule)
 	}
 	return "not the type expected"
 }
@@ -251,7 +269,7 @@ func writeNode(node *yaml.Node, encoder *jsontext.Encoder, path string) error {
 			}
 			return encoder.WriteValue(literal)
 		}
-		return at("unsupported value")
+		return at("YAML reads this as neither text, number, boolean nor null; quote it if it is text")
 	}
 	return at("unsupported YAML")
 }
@@ -277,6 +295,9 @@ func compile(location string, document []byte) (*validator.Schema, error) {
 		return nil, err
 	}
 	compiler := validator.NewCompiler()
+	// A schema may refer only to itself: the default loader reads local
+	// files, and a plugin's fragment must never make writ read one.
+	compiler.UseLoader(refuseLoading{})
 	if err := compiler.AddResource(location, parsed); err != nil {
 		return nil, err
 	}
@@ -300,22 +321,40 @@ func validate(schema *validator.Schema, document []byte, prefix string) error {
 	}
 	var problems []Problem
 	collect(failure, prefix, &problems)
-	sort.Slice(problems, func(i, j int) bool { return problems[i].Path < problems[j].Path })
+	sortProblems(problems)
 	return &Error{Problems: problems}
 }
 
-func collect(failure *validator.ValidationError, prefix string, problems *[]Problem) {
-	if len(failure.Causes) > 0 {
-		for _, cause := range failure.Causes {
-			collect(cause, prefix, problems)
+// sortProblems orders problems by path, then reason, so one spec always gets
+// one message.
+func sortProblems(problems []Problem) {
+	sort.Slice(problems, func(i, j int) bool {
+		if problems[i].Path != problems[j].Path {
+			return problems[i].Path < problems[j].Path
 		}
-		return
+		return problems[i].Reason < problems[j].Reason
+	})
+}
+
+func collect(failure *validator.ValidationError, prefix string, problems *[]Problem) {
+	switch failure.ErrorKind.(type) {
+	case *kind.OneOf, *kind.AnyOf:
+		// Each alternative's own failures would read as contradictions.
+	default:
+		if len(failure.Causes) > 0 {
+			for _, cause := range failure.Causes {
+				collect(cause, prefix, problems)
+			}
+			return
+		}
 	}
 	path := prefix
 	for _, segment := range failure.InstanceLocation {
-		path = joinPath(path, segment)
+		path = joinSegment(path, segment)
 	}
 	switch reason := failure.ErrorKind.(type) {
+	case *kind.OneOf, *kind.AnyOf:
+		*problems = append(*problems, Problem{Path: displayPath(path), Reason: "matches none of the forms allowed here"})
 	case *kind.Required:
 		for _, missing := range reason.Missing {
 			*problems = append(*problems, Problem{Path: displayPath(joinPath(path, missing)), Reason: "missing"})
@@ -339,6 +378,16 @@ func enumList(values []any) string {
 		words[index] = fmt.Sprint(value)
 	}
 	return strings.Join(words, ", ")
+}
+
+// joinSegment adds one segment of a JSON location to a path: an array
+// index as [n], anything else as a dotted name. A key of digits alone reads
+// as an index; no name the spec allows is one.
+func joinSegment(path, segment string) string {
+	if _, err := strconv.Atoi(segment); err == nil && segment != "" {
+		return path + "[" + segment + "]"
+	}
+	return joinPath(path, segment)
 }
 
 // joinPath adds one segment to a dotted path.
@@ -366,7 +415,7 @@ func pointerToPath(pointer string) string {
 	path := ""
 	for _, segment := range segments {
 		segment = strings.ReplaceAll(strings.ReplaceAll(segment, "~1", "/"), "~0", "~")
-		path = joinPath(path, segment)
+		path = joinSegment(path, segment)
 	}
 	return displayPath(path)
 }

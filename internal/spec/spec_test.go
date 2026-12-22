@@ -35,7 +35,7 @@ func valid() map[string]any {
 			"artifact": "foo",
 			"roles":    []any{"baz"},
 			"units":    []any{"bar.service"},
-			"health":   map[string]any{"http": map[string]any{"url": "http://foo.invalid/", "status": 200}},
+			"health":   map[string]any{"http": map[string]any{"url": "http://foo.invalid/", "status": 200}, "timeout": "30s"},
 		}},
 		"steps": map[string]any{"qux": map[string]any{
 			"scope":    "release",
@@ -43,7 +43,7 @@ func valid() map[string]any {
 			"artifact": "foo",
 			"profile":  "corge",
 			"run":      []any{"bin/qux"},
-			"check":    map[string]any{"command": []any{"bin/qux", "status"}},
+			"check":    map[string]any{"command": []any{"bin/qux", "status"}, "timeout": "30s"},
 			"timeout":  "1m",
 			"rerun":    "safe",
 			"undo":     "none",
@@ -458,10 +458,27 @@ func TestInputs(t *testing.T) {
 		// WHEN the path is resolved
 		decoded, err := spec.ReadFile(filepath.Join(directory, "writ.yaml"), spec.Options{})
 		require.NoError(t, err)
-		resolved := decoded.ResolvePath("bar")
+		resolved, err := decoded.ResolvePath("bar")
 
 		// THEN it is foo/bar
+		require.NoError(t, err)
 		require.Equal(t, filepath.Join(directory, "bar"), resolved)
+	})
+
+	t.Run("a relative path cannot be resolved for a spec whose directory is unknown", func(t *testing.T) {
+		// GIVEN a spec foo decoded from a stream, with no directory
+		decoded, err := decode(t, text(t, valid()), spec.Options{})
+		require.NoError(t, err)
+
+		// AND the relative path bar
+		relative := "bar"
+
+		// WHEN bar is resolved
+		resolved, err := decoded.ResolvePath(relative)
+
+		// THEN it is refused, rather than resolved against the working directory
+		require.Error(t, err)
+		require.Empty(t, resolved)
 	})
 
 	t.Run("a secret without a declared delivery mode is delivered as a credential", func(t *testing.T) {
@@ -762,6 +779,260 @@ func TestValues(t *testing.T) {
 				// THEN it is refused, naming the path and what it expects
 				requireRefused(t, err, testCase.path, "")
 			})
+		}
+	})
+}
+
+func TestChecks(t *testing.T) {
+	t.Run("a value that fits none of a field's forms names the field once", func(t *testing.T) {
+		// GIVEN a step qux whose first argument is the number 1, neither a string nor {input: ...}
+		document := valid()
+		at(document, "steps.qux")["run"] = []any{1}
+
+		// WHEN the spec is decoded
+		_, err := decode(t, text(t, document), spec.Options{})
+
+		// THEN it is refused once, at steps.qux.run[0], naming no form's own failure
+		requireRefused(t, err, "steps.qux.run[0]", "matches none of the forms")
+		require.NotContains(t, err.Error(), "must be string")
+	})
+
+	t.Run("an input reference with no name is refused", func(t *testing.T) {
+		// GIVEN a step qux whose second argument is {input: ""}
+		document := valid()
+		at(document, "steps.qux")["run"] = []any{"bin/qux", map[string]any{"input": ""}}
+
+		// WHEN the spec is decoded
+		_, err := decode(t, text(t, document), spec.Options{})
+
+		// THEN it is refused, rather than read as an empty argument
+		requireRefused(t, err, "steps.qux.run[1]", "{input: <name>}")
+	})
+
+	t.Run("a service names service units, unless it is activated by none", func(t *testing.T) {
+		// GIVEN the service bar, one case each
+		for name, testCase := range map[string]struct {
+			change func(map[string]any)
+			path   string
+		}{
+			"restarted with no units":         {func(service map[string]any) { delete(service, "units") }, "services.bar.units"},
+			"reloaded with no units":          {func(service map[string]any) { service["activate"] = "reload"; delete(service, "units") }, "services.bar.units"},
+			"a unit that is not a service":    {func(service map[string]any) { service["units"] = []any{"bar.socket"} }, "services.bar.units[0]"},
+			"a unit path":                     {func(service map[string]any) { service["units"] = []any{"/etc/bar.service"} }, "services.bar.units[0]"},
+			"activated by none with no units": {func(service map[string]any) { service["activate"] = "none"; delete(service, "units") }, ""},
+			"a template instance":             {func(service map[string]any) { service["units"] = []any{"bar@baz.service"} }, ""},
+		} {
+			t.Run(name, func(t *testing.T) {
+				document := valid()
+				testCase.change(at(document, "services.bar"))
+
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, document), spec.Options{})
+
+				// THEN only the last two are accepted
+				if testCase.path == "" {
+					require.NoError(t, err)
+					return
+				}
+				requireRefused(t, err, testCase.path, "")
+			})
+		}
+	})
+
+	t.Run("a check that cannot be carried out is refused", func(t *testing.T) {
+		// GIVEN the service bar's health check, one case each
+		for name, testCase := range map[string]struct {
+			health map[string]any
+			path   string
+		}{
+			"a URL that is not http":  {map[string]any{"http": map[string]any{"url": "file:///foo", "status": 200}, "timeout": "30s"}, "services.bar.health.http.url"},
+			"a URL with no host":      {map[string]any{"http": map[string]any{"url": "http:///foo", "status": 200}, "timeout": "30s"}, "services.bar.health.http.url"},
+			"an address with no port": {map[string]any{"tcp": map[string]any{"address": "foo.invalid"}, "timeout": "30s"}, "services.bar.health.tcp.address"},
+			"a port that is not one":  {map[string]any{"tcp": map[string]any{"address": "foo.invalid:99999"}, "timeout": "30s"}, "services.bar.health.tcp.address"},
+			"no timeout":              {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}}, "services.bar.health.timeout"},
+			"a timeout of zero":       {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}, "timeout": "0s"}, "services.bar.health.timeout"},
+			"two ways of checking":    {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}, "command": []any{"bin/bar"}, "timeout": "1s"}, "services.bar.health"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				document := valid()
+				at(document, "services.bar")["health"] = testCase.health
+
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, document), spec.Options{})
+
+				// THEN it is refused, naming the path
+				requireRefused(t, err, testCase.path, "")
+			})
+		}
+	})
+
+	t.Run("a target with no address, or a store name outside the grammar, is refused", func(t *testing.T) {
+		// GIVEN, one case each, the target garply with an empty address, and the secret foo kept in the store Bar
+		emptyAddress := valid()
+		at(emptyAddress, "environments.grault.targets.garply")["address"] = " "
+		badStore := valid()
+		badStore["secrets"] = map[string]any{"foo": map[string]any{"store": "Bar"}}
+
+		for name, testCase := range map[string]struct {
+			document map[string]any
+			path     string
+		}{
+			"empty address":  {emptyAddress, "environments.grault.targets.garply.address"},
+			"store name Bar": {badStore, "secrets.foo.store"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, testCase.document), spec.Options{})
+
+				// THEN it is refused, naming the path
+				requireRefused(t, err, testCase.path, "")
+			})
+		}
+	})
+
+	t.Run("an input reference under a plugin's with names a declared input", func(t *testing.T) {
+		// GIVEN a plugin foo whose fragment accepts anything under with
+		fragment := []byte(`{}`)
+
+		// AND an artifact foo built by foo, whose with refers to the undeclared input bar
+		document := valid()
+		at(document, "artifacts.foo")["builder"] = "foo"
+		at(document, "artifacts.foo")["with"] = map[string]any{"baz": []any{map[string]any{"input": "bar"}}}
+
+		// WHEN the spec is decoded
+		_, err := decode(t, text(t, document), spec.Options{Fragments: map[string][]byte{"foo": fragment}})
+
+		// THEN it is refused, naming the reference's path
+		requireRefused(t, err, "artifacts.foo.with.baz[0]", "names an input")
+	})
+
+	t.Run("an exec step cannot name the built-in profile", func(t *testing.T) {
+		// GIVEN the step qux naming the profile builtin
+		document := valid()
+		at(document, "steps.qux")["profile"] = spec.BuiltInProfile
+
+		// WHEN the spec is decoded
+		_, err := decode(t, text(t, document), spec.Options{})
+
+		// THEN it is refused, naming steps.qux.profile
+		requireRefused(t, err, "steps.qux.profile", "built-in steps only")
+	})
+
+	t.Run("what a spec leaves out takes its documented default", func(t *testing.T) {
+		// GIVEN a valid spec foo whose environment grault gives no batches,
+		// and whose service bar's check gives no interval
+		document := text(t, valid())
+
+		// WHEN foo is decoded
+		decoded, err := decode(t, document, spec.Options{})
+		require.NoError(t, err)
+
+		// THEN grault rolls out one target at a time, halting at the first failure
+		require.Equal(t, []int{1}, decoded.Environments["grault"].Batches.SizesOrDefault())
+		require.Zero(t, decoded.Environments["grault"].Batches.MaxFailuresOrDefault())
+
+		// AND bar's check waits the default interval between attempts
+		require.Equal(t, spec.DefaultInterval, decoded.Services["bar"].Health.IntervalOrDefault())
+	})
+
+	t.Run("a plugin's fragment cannot make writ read another document", func(t *testing.T) {
+		// GIVEN a file foo holding a schema
+		file := filepath.Join(t.TempDir(), "foo.json")
+		require.NoError(t, os.WriteFile(file, []byte(`{"type":"object"}`), 0o600))
+
+		// AND a plugin bar whose fragment refers to foo
+		fragment := []byte(`{"$ref":"file://` + file + `"}`)
+
+		// AND an artifact built by bar
+		document := valid()
+		at(document, "artifacts.foo")["builder"] = "bar"
+
+		// WHEN the spec is decoded
+		_, err := decode(t, text(t, document), spec.Options{Fragments: map[string][]byte{"bar": fragment}})
+
+		// THEN it is refused, as a fragment that does not compile
+		requireRefused(t, err, "artifacts.foo.with", "does not compile")
+	})
+
+	t.Run("a decoding error never quotes the value it read", func(t *testing.T) {
+		// GIVEN a spec whose target garply's port is the integer 92233720368547758070
+		document := strings.Replace(text(t, valid()), `"address":"garply.invalid"`, `"address":"garply.invalid","port":92233720368547758070`, 1)
+
+		// WHEN the spec is decoded
+		_, err := decode(t, document, spec.Options{})
+
+		// THEN it is refused, naming the port
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "environments.grault.targets.garply.port")
+
+		// AND the number appears nowhere in the error
+		require.NotContains(t, err.Error(), "9223372036854775807")
+	})
+
+	t.Run("an integer input stays within the range I-JSON keeps exact", func(t *testing.T) {
+		// GIVEN an input foo of type integer, one case each: defaulting to 2^53, given 2^53 on the command line
+		defaulting := valid()
+		defaulting["inputs"] = map[string]any{"foo": map[string]any{"type": "integer", "default": 1 << 53}}
+		given := valid()
+		given["inputs"] = map[string]any{"foo": map[string]any{"type": "integer"}}
+
+		// WHEN each is decoded and its inputs resolved
+		_, defaultErr := decode(t, text(t, defaulting), spec.Options{})
+		decoded, err := decode(t, text(t, given), spec.Options{})
+		require.NoError(t, err)
+		_, givenErr := decoded.ResolveInputs(map[string]string{"foo": "9007199254740992"})
+
+		// THEN both are refused, naming the input
+		requireRefused(t, defaultErr, "inputs.foo.default", "the input's type")
+		requireRefused(t, givenErr, "inputs.foo", "the input's type")
+	})
+
+	t.Run("one consumer cannot receive two secrets in one place", func(t *testing.T) {
+		// GIVEN the secrets foo and bar, and the step qux, one case each
+		for name, testCase := range map[string]struct {
+			secrets map[string]any
+			env     map[string]any
+			path    string
+		}{
+			"both as the file baz":                          {map[string]any{"foo": map[string]any{"file": "baz"}, "bar": map[string]any{"file": "baz"}}, nil, "steps.qux.secrets.foo"},
+			"both as the credential baz":                    {map[string]any{"foo": map[string]any{"credential": "baz"}, "bar": map[string]any{"credential": "baz"}}, nil, "steps.qux.secrets.foo"},
+			"bar as the credential foo, and foo by default": {map[string]any{"foo": map[string]any{}, "bar": map[string]any{"credential": "foo"}}, nil, "steps.qux.secrets.foo"},
+			"foo as the variable BAZ, which env also sets":  {map[string]any{"foo": map[string]any{"env": "BAZ"}}, map[string]any{"BAZ": "quux"}, "steps.qux.secrets.foo"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				document := valid()
+				document["secrets"] = map[string]any{"foo": map[string]any{"store": "corge"}, "bar": map[string]any{"store": "corge"}}
+				at(document, "steps.qux")["secrets"] = testCase.secrets
+				if testCase.env != nil {
+					at(document, "steps.qux")["env"] = testCase.env
+				}
+
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, document), spec.Options{})
+
+				// THEN it is refused, naming the second to claim the place
+				requireRefused(t, err, testCase.path, "is received as the same")
+			})
+		}
+	})
+
+	t.Run("one spec always gets one message", func(t *testing.T) {
+		// GIVEN a spec foo with several problems at one path and at others
+		document := valid()
+		at(document, "steps.qux")["after"] = []any{"bar:baz", "foo", "bar::install"}
+		at(document, "services.bar")["units"] = []any{"bar.socket", "baz.timer"}
+
+		// WHEN foo is decoded twenty times
+		var messages []string
+		for range 20 {
+			_, err := decode(t, text(t, document), spec.Options{})
+			require.Error(t, err)
+			messages = append(messages, err.Error())
+		}
+
+		// THEN every message is the same
+		for _, message := range messages {
+			require.Equal(t, messages[0], message)
 		}
 	})
 }
