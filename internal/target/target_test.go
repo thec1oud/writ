@@ -185,6 +185,17 @@ func TestPlans(t *testing.T) {
 		// AND the refusal names bar
 	})
 
+	t.Run("the host caps a break-glass plan's lifetime from its own first sighting", func(t *testing.T) {
+		t.Skip("drafted: caps a break-glass plan's lifetime on the host")
+
+		// GIVEN an environment foo whose break-glass allows the lifetime bar
+		// AND a break-glass plan baz for foo, expiring later than bar after the host first recorded it
+
+		// WHEN a valid request to run a step of baz is handled
+
+		// THEN it is refused, naming bar
+	})
+
 	t.Run("a step whose precondition no longer holds on the host is refused", func(t *testing.T) {
 		t.Skip("drafted: re-checks a step's precondition on the host before it runs")
 

@@ -1,6 +1,6 @@
 # ADR 0045 — Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including an action for reading
 
-- **Status:** Accepted
+- **Status:** Superseded by 0052
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 - **Supersedes:** [ADR 0022](0022-trust-root-rotated-by-quorum-with-cedar-policy.md)

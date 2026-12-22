@@ -31,11 +31,11 @@ func TestDeploying(t *testing.T) {
 		// AND nothing ran on bar
 	})
 
-	t.Run("a production host refuses an artifact without the provenance its binding requires", func(t *testing.T) {
+	t.Run("a production host refuses an artifact without the provenance its rule requires", func(t *testing.T) {
 		t.Skip("drafted: a production host refuses an artifact without required provenance")
 
 		// GIVEN a host foo in an environment of tier production
-		// AND builder bar bound there to provenance from the workflow baz
+		// AND the artifact bar, whose rule there requires provenance from the workflow baz
 		// AND an approved plan installing an artifact pushed by the OCI builder,
 		// signed with a key and carrying no provenance, sent by a controller
 		// bypassing its own checks
@@ -44,6 +44,21 @@ func TestDeploying(t *testing.T) {
 
 		// THEN foo refuses the artifact, naming the missing provenance
 		// AND nothing is installed on foo
+	})
+
+	t.Run("a break-glass build reaches a production host and is reported until replaced", func(t *testing.T) {
+		t.Skip("drafted: deploys a break-glass build and reports it until replaced")
+
+		// GIVEN a host foo in an environment of tier production that allows break-glass with the FIDO2 key bar
+		// AND a local build baz from a committed change, signed by bar with a touch and a PIN
+		// AND the break-glass plan for baz, approved
+
+		// WHEN writ apply runs
+		// AND writ status runs
+
+		// THEN foo runs baz
+		// AND status reports baz as an unverified build, naming bar
+		// AND the source of baz is in the store
 	})
 
 	t.Run("a stale run is refused by the host after a newer lease", func(t *testing.T) {

@@ -5,5 +5,5 @@
 // environment, never by the plan or the controller. Sigstore bundles are
 // verified offline, against the trusted roots the trust root pins, and their
 // time comes only from observer timestamps. No plugin code runs here
-// (ADRs 0040, 0041).
+// (ADRs 0040, 0051).
 package verify

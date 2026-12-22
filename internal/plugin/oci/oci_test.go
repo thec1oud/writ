@@ -52,3 +52,31 @@ func TestFetching(t *testing.T) {
 		// AND nothing is passed on
 	})
 }
+
+func TestCredentials(t *testing.T) {
+	t.Run("a private registry is read with the credential helper the machine's configuration names", func(t *testing.T) {
+		t.Skip("drafted: uses the credential helper the machine's configuration names")
+
+		// GIVEN a registry foo that requires a token
+		// AND the deploying machine's writ configuration naming the credential helper bar for foo
+		// AND bar returning the token baz
+
+		// WHEN an artifact is fetched from foo
+
+		// THEN bar was asked for foo's credential, through Docker's credential-helper protocol
+		// AND baz appears in no plan, journal event, log line or error
+	})
+
+	t.Run("no credential is read from anywhere the configuration does not name", func(t *testing.T) {
+		t.Skip("drafted: reads no credential the configuration does not name")
+
+		// GIVEN a registry foo that requires a token
+		// AND a Docker configuration file and environment variables holding a token for foo
+		// AND the deploying machine's writ configuration naming no helper for foo
+
+		// WHEN an artifact is fetched from foo
+
+		// THEN the fetch fails, naming foo and the missing credential
+		// AND neither the file nor the variables were read
+	})
+}

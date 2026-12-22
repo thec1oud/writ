@@ -52,6 +52,23 @@ func TestPlanning(t *testing.T) {
 	})
 }
 
+func TestArtifacts(t *testing.T) {
+	t.Run("plan takes each artifact's source and records the digest it resolves to", func(t *testing.T) {
+		t.Skip("drafted: records the digest each artifact source resolves to")
+
+		// GIVEN a spec with the artifact foo
+		// AND, one case each, the source given for foo as:
+		//   an OCI reference with the tag bar,
+		//   a file baz,
+		//   a build on this machine
+
+		// WHEN writ plan runs with that source for foo
+
+		// THEN the plan holds the digest the source resolved to, and the source as given
+		// AND a later plan with the same tag resolves it again, never reusing an old digest
+	})
+}
+
 func TestApproving(t *testing.T) {
 	t.Run("approve shows the rendered plan and signs only after it is confirmed", func(t *testing.T) {
 		t.Skip("drafted: shows the rendered plan before signing it")
@@ -144,5 +161,34 @@ func TestPlugin(t *testing.T) {
 		// WHEN writ plugin runs with its name under writ's handshake
 
 		// THEN the plugin serves its contract
+	})
+}
+
+func TestBreakGlass(t *testing.T) {
+	t.Run("break-glass is refused before anything is built where it cannot succeed", func(t *testing.T) {
+		t.Skip("drafted: refuses a break-glass early where it cannot succeed")
+
+		// GIVEN the environment foo and the person bar, one case each:
+		//   foo does not allow break-glass,
+		//   bar holds no key foo registers for break-glass,
+		//   no reason is given,
+		//   the working tree has uncommitted changes
+
+		// WHEN bar asks writ to break glass for foo
+
+		// THEN it is refused, naming the reason
+		// AND nothing is built, signed or stored
+	})
+
+	t.Run("break-glass asks for the key's touch and PIN only for its own signature", func(t *testing.T) {
+		t.Skip("drafted: asks for touch and PIN only for the break-glass signature")
+
+		// GIVEN the person foo with the FIDO2 break-glass key bar and an everyday signing key baz
+		// AND an environment qux that allows bar
+
+		// WHEN foo breaks glass for qux and applies the plan
+
+		// THEN bar is asked to sign exactly once
+		// AND every other signature, authorship and requests included, is made with baz
 	})
 }

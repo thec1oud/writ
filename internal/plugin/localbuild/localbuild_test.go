@@ -39,13 +39,43 @@ func TestBuilding(t *testing.T) {
 		// AND no artifact is reported
 	})
 
-	t.Run("the builder declares the verifier its artifacts need", func(t *testing.T) {
-		t.Skip("drafted: declares the verifier its artifacts need")
+	t.Run("the builder reports what it made and never chooses how it is checked", func(t *testing.T) {
+		t.Skip("drafted: reports the artifact and what it carries, choosing no check")
 
 		// GIVEN the local builder configured to sign with the key foo
+		// AND a build command bar
 
-		// WHEN it is asked for its verification
+		// WHEN the build runs
 
-		// THEN it names the key verifier with foo's public key
+		// THEN it reports the artifact's digest and foo's signature over it
+		// AND nothing in what it returns names a verifier or a rule
+	})
+}
+
+func TestBreakGlassBuilds(t *testing.T) {
+	t.Run("a break-glass build comes from a commit, never from uncommitted files", func(t *testing.T) {
+		t.Skip("drafted: builds a break-glass artifact from a commit only")
+
+		// GIVEN a repository at the commit foo, one case each:
+		//   with nothing uncommitted (built),
+		//   with a changed file bar,
+		//   with an untracked file bar that the build would read
+
+		// WHEN a break-glass build runs
+
+		// THEN only the first is built, reporting foo
+		// AND each refusal names bar
+	})
+
+	t.Run("the commits the remote does not hold are kept with the run", func(t *testing.T) {
+		t.Skip("drafted: keeps the unpushed commits of a break-glass build")
+
+		// GIVEN a repository whose remote holds the commit foo
+		// AND the local commit bar on top of foo
+
+		// WHEN a break-glass build of bar runs
+
+		// THEN the store holds a git bundle from which, with foo, bar can be restored
+		// AND the build reports the bundle's digest
 	})
 }

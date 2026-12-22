@@ -7,7 +7,8 @@ func TestSigning(t *testing.T) {
 		t.Skip("drafted: a signature verifies against the key that made it")
 
 		// GIVEN a key foo of each kind, one case each:
-		//   ssh-ed25519, sk-ssh-ed25519@openssh.com
+		//   ssh-ed25519, sk-ssh-ed25519@openssh.com,
+		//   ecdsa-sha2-nistp256, the kind a TPM holds
 		// AND the message bar
 
 		// WHEN bar is signed with foo
@@ -69,5 +70,21 @@ func TestSigning(t *testing.T) {
 		// WHEN a signature by foo is verified
 
 		// THEN the signer is reported as that fingerprint
+	})
+}
+
+func TestUserVerification(t *testing.T) {
+	t.Run("a verified FIDO2 signature reports whether the person gave a touch and a PIN", func(t *testing.T) {
+		t.Skip("drafted: reports user presence and user verification")
+
+		// GIVEN a sk-ssh-ed25519 key foo
+		// AND signatures by foo, one case each:
+		//   with a touch and a PIN,
+		//   with a touch only
+
+		// WHEN each is verified
+
+		// THEN user verification is reported for the first only
+		// AND user presence for both
 	})
 }
