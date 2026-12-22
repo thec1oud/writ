@@ -1,6 +1,6 @@
 # ADR 0057 — `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 - **Supersedes:** [ADR 0044](0044-steps-run-as-instances-of-administrator-installed-templates.md)

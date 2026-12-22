@@ -1,6 +1,6 @@
 # ADR 0055 — The spec declares services, steps as a graph, and environments; trust stays in the trust root
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-19
 
