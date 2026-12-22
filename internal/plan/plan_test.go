@@ -118,27 +118,17 @@ func TestPlanning(t *testing.T) {
 		// THEN qux appears once, on bar
 	})
 
-	t.Run("a release-scoped step whose runner matches no target is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a release-scoped step with no runner")
+	t.Run("a loaded plan whose step is missing part of the step model is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a loaded plan whose step is missing part of the step model")
 
-		// GIVEN a release-scoped step foo whose runner is the role bar
-		// AND no target has the role bar
-
-		// WHEN the plan is made
-
-		// THEN it is refused, naming foo and bar
-	})
-
-	t.Run("a step missing part of the step model is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a step missing part of the step model")
-
-		// GIVEN each step foo, one case each:
+		// GIVEN each plan holding a step foo, one case each:
 		//   an exec step with no check,
 		//   an exec step with no rerun rule,
-		//   a release-scoped step declaring neither undo: none nor an undo step,
+		//   an exec step declaring neither undo: none nor an undo command,
+		//   an exec step with no timeout,
 		//   an exec step naming the built-in profile
 
-		// WHEN the plan is made
+		// WHEN the plan is loaded
 
 		// THEN it is refused, naming foo and what it lacks
 	})

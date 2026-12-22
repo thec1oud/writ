@@ -37,10 +37,12 @@ version that is refused if unknown, and naming its `application`. It holds:
   optional default, given on the command line by name. Inputs are used only as
   structured references, `{input: <name>}`, as an item of an argument list, an
   `env` value or a plugin field; there is no string templating, so a value can
-  never become part of a command's text. Nothing is read from the environment
+  never become part of a command's text. Under a plugin's `with`, any object
+  whose only member is `input` is such a reference, and a plugin's fragment
+  says which of its fields accept one. Nothing is read from the environment
   (invariant 5).
-- **`artifacts`**: each named, with an optional default source, a builder and
-  its fields. The source used is chosen for each plan
+- **`artifacts`**: each named, with an optional default source: a `builder`
+  and its fields under `with`. The source used is chosen for each plan
   (`--artifact <name>=<reference>`) and the plan holds the digest it resolves
   to; what makes an artifact trusted is the trust root's, never the spec's
   (ADR 0051).
@@ -50,9 +52,11 @@ version that is refused if unknown, and naming its `application`. It holds:
   planning.
 - **`services`**: what runs where. Each names its `artifact`, the `roles` of
   the targets it runs on, its admin-installed `units` (one or more, or none
-  for a release with no process), how it is `activate`d after a switch
-  (`restart`, `reload` or `none`), the secrets it receives, and a `health`
-  check (HTTP, TCP or a command, with an interval and a timeout). The planner
+  for a release with no process, which is activated by `none`), how it is
+  `activate`d after a switch (`restart`, the default, `reload` or `none`), the
+  secrets it receives, and a `health` check (an `http` URL and status, a `tcp`
+  host and port, or a command; with a required `timeout` and an `interval`
+  that is 2s when not given). The planner
   expands each service into the built-in steps receive, install, switch,
   activate and check for every target, and plans none of them for a target
   already running the release (ADR 0056).
@@ -67,7 +71,9 @@ version that is refused if unknown, and naming its `application`. It holds:
   hosts, with only how to reach them (`address`, `port`); its plan lifetime
   (ADR 0048); its batches (`sizes`, a list whose last entry repeats, as
   Ansible's `serial` takes one; a `pause`; and `max_failures`, how many
-  targets may fail before the run halts); and its secrets' sources.
+  targets may fail before the run halts; with none given, one target at a
+  time, no pause, and the first failure halting the run); and its secrets'
+  sources.
 
 **Steps and services are one graph**, ordered by `before` and `after` on
 either, with names unique across both. An edge names a step, a whole service

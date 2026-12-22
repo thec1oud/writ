@@ -61,7 +61,7 @@ property that rules it out, and where that property is enforced.
 | A password reaches a log or the process list | Secrets are read on the host and never reach writ's logs, arguments, errors or journal; services get them as systemd credentials by default |
 | A release is a page of manual steps around the deploy command | A runbook is a plan, with checks and gates, not prose |
 | Merges race each other's deploys | The lease; later, a queue per environment in the server |
-| A bulk retry overloads production | Plans roll out in declared batches that halt after a set number of failures, and a retry runs only what the plan holds |
+| A bulk retry overloads production | Plans roll out in declared batches that halt once failures exceed a set number, and a retry runs only what the plan holds |
 
 A deployed program that prints its own secrets is outside what writ can
 prevent; the plan shows where a weaker delivery mode is in use
@@ -311,8 +311,8 @@ timeout; a step that outlives its timeout counts as interrupted
   forbid them in an environment or require more approvals for them.
 - **Rollout batches:** switch, activation and check run in the batches the
   plan declares, the first of which can be a single target, with a pause
-  between them and a number of failures that halts the run; every target
-  receives and installs first.
+  between them and a number of failures the run tolerates, none by default,
+  before it halts; every target receives and installs first.
 - **Scope:** once per target, or once per release. A release-scoped step runs
   on the target or target role the spec names as its **runner**, through
   `writ-target`, under the lease epoch; a role must name exactly one target. A
@@ -336,8 +336,9 @@ rollback in an incident runs a plan that was already approved. On each target,
 if the check after a switch fails, writ switches back and activates again
 automatically, and journals it. A rollback plan's preconditions include that
 its forward release is still the one running, so it cannot later be replayed as
-a downgrade. A release-scoped step declares `undo: none` or an undo `exec` step
-([ADR 0028](adr/0028-rollback-is-a-pre-approved-release-plan.md)).
+a downgrade. Every `exec` step declares `undo: none` or an undo command with
+its own check, which becomes an `exec` step of the rollback plan; for most it
+is `none` ([ADR 0028](adr/0028-rollback-is-a-pre-approved-release-plan.md)).
 
 ### Control during a run
 

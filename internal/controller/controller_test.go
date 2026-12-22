@@ -130,15 +130,15 @@ func TestBatching(t *testing.T) {
 		// AND the second batch started after the first finished and the pause passed
 	})
 
-	t.Run("a run halts when its failures reach the plan's threshold", func(t *testing.T) {
-		t.Skip("drafted: halts a run at its failure threshold")
+	t.Run("a run halts when its failures exceed the number the plan tolerates", func(t *testing.T) {
+		t.Skip("drafted: halts a run once its failures exceed the tolerated number")
 
-		// GIVEN an approved plan in batches of two with a threshold of one failure
-		// AND the first batch's target foo fails its check
+		// GIVEN an approved plan in batches of two that tolerates one failure
+		// AND the first batch's targets foo and bar both fail their check
 
 		// WHEN the plan is applied
 
-		// THEN the run is failed, naming foo
+		// THEN the run is failed, naming foo and bar
 		// AND the second batch never starts
 	})
 }

@@ -20,7 +20,8 @@ func TestLoading(t *testing.T) {
 		//   a rule naming a Sigstore trusted root the document does not pin,
 		//   a host without a pinned SSH host key or a deploy user,
 		//   a tier with no longest plan lifetime,
-		//   an environment allowing an access profile the document does not define
+		//   an environment allowing an access profile the document does not define,
+		//   an access profile named builtin, which the built-in steps' profile holds
 
 		// WHEN foo is loaded
 		// _, err := trustroot.Load(document)

@@ -36,6 +36,9 @@ the new `release_path` rather than `current_path`.
 undo (ADR 0028) and a timeout.** A step that outlives its timeout is stopped,
 and counts as interrupted: its check and rerun rule decide what follows, as
 below.
+A built-in step's undo is writ's own (a failed check switches back and
+activates again); an `exec` step declares its own, target- and release-scoped
+alike, and as ADR 0028 expects, for most it is `none`.
 
 **Built-in kinds, whose idempotency writ tests:**
 
@@ -59,7 +62,8 @@ same way (ADR 0028); where ADR 0028 says "restarts", read "activates".
 
 **`exec` steps** run a user's command, given as an argument list and never
 through a shell string. Each declares its check, `rerun: safe | unsafe`, its
-undo (`none`, or a command with its own check) and its timeout, receives
+undo (`none`, or a command with its own check, which becomes an `exec` step
+of the approved rollback plan as ADR 0028 has it) and its timeout, receives
 secrets only in the forms it names (ADR 0049), and runs under the access
 profile it names (ADR 0057). A step that names an artifact runs in that
 release's own directory, `releases/<digest>`, never in `current`, so a relative
@@ -69,9 +73,12 @@ require more approvals for plans that contain them.
 
 **Rollout batches.** A plan applies per-target steps in batches it declares:
 how many targets at once, as a list whose last entry repeats, so a first batch
-can be one target; the pause between batches; and how many failures halt the
-run. **Batches apply to switch, activation and check**; receiving and
-installing change nothing a service runs, so every target gets them first. A
+can be one target; the pause between batches; and how many targets may fail
+before the run halts, none by default, so the first failure halts it, as
+Ansible aborts a play only once a batch's failures exceed its
+`max_fail_percentage`. **Batches apply to switch, activation and check**;
+receiving and installing change nothing a service runs, so every target gets
+them first. A
 content update pushed to a whole fleet at once is how CrowdStrike's 2024 outage
 spread; a wiper pushed through a trusted channel is how NotPetya did. A gate
 (ADR 0029) can follow any batch.

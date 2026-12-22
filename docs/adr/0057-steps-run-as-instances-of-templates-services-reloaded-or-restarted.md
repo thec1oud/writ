@@ -64,10 +64,11 @@ Two facts from the same source make a safe alternative possible:
   does not have is refused. A trust root may name profiles and services before
   an administrator has installed them on every host; each host reports which
   it has (`inspect`, ADR 0045), and refuses steps that need the others.
-- **Built-in steps run under the built-in profile**, which `writ init-target`
-  installs on every host: its template runs the step runner as the deploy
-  user, with the default sandbox except that it may write the release
-  directories and `current`, and it acts with the deploy user's polkit grants.
+- **Built-in steps run under the built-in profile**, named `builtin`, a name
+  no profile in the trust root may take, which `writ init-target` installs on
+  every host: its template runs the step runner as the deploy user, with the
+  default sandbox except that it may write the release directories and
+  `current`, and it acts with the deploy user's polkit grants.
   Only the built-in kinds (receive, install, switch, activate, check) use it;
   a plan whose `exec` step names it is refused, by the planner and by the
   host. Running built-in steps in a unit, rather than in `writ-target`'s own
