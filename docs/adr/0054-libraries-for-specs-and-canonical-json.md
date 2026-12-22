@@ -53,8 +53,9 @@ the drafts specify:
   in JSON's own syntax; the result is then validated and decoded strictly.
 - **Validation: `santhosh-tekuri/jsonschema/v6`, with `golang.org/x/text`
   required at v0.45.0**, so the vulnerable version is never selected.
-- **Generation: `invopop/jsonschema`**, imported only by the program that
-  writes the committed schema and by the test that compares the two; it is in
+- **Generation: `invopop/jsonschema`**, imported only by the test that compares
+  the committed schema with the Go types and, given `-update`, rewrites it
+  (`make generate`); a lint rule keeps it out of every other file, so it is in
   neither binary.
 - **Assertions: testify's `require`** (ADR 0011).
 

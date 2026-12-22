@@ -122,6 +122,13 @@ cover: ## Run the tests with a coverage profile in build/coverage.out
 		-coverprofile=$(BUILD_DIR)/coverage.out $(GO_PACKAGES)
 	@$(GO) tool cover -func=$(BUILD_DIR)/coverage.out | tail -1
 
+# The spec's JSON Schema is generated from its Go types and committed
+# (ADR 0033). The test that checks the committed copy rewrites it when given
+# -update, so the generator is imported by that test alone (ADR 0054).
+.PHONY: generate
+generate: ## Regenerate the committed files made from the code (the spec's schema)
+	$(GO) test $(GOFLAGS) -count=1 -run '^TestSchema$$' ./internal/spec -update
+
 # A drafted behaviour is a skipped test whose skip reason starts "drafted:"
 # (ADR 0009).
 .PHONY: drafts
@@ -329,7 +336,6 @@ clean: ## Remove the build/ and dist/ output trees
 #   build / build-<name>   once there is a main package at cmd/<name>
 #   test-integration       once there is a contract between two components
 #                          to test (ADR 0010)
-#   generate               once something is generated
 #   doctor                 once something optional is worth reporting, such as
 #                          Docker for container-backed tests
 #   dist                   once there is a release to make, and writ's own

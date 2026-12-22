@@ -1,0 +1,572 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/thec1oud/writ/spec/v1",
+  "$ref": "#/$defs/Spec",
+  "$defs": {
+    "Artifact": {
+      "properties": {
+        "builder": {
+          "type": "string",
+          "description": "Builder is the plugin used when a plan gives no source of its own."
+        },
+        "with": {
+          "description": "With holds the builder's own fields, which its schema fragment describes."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Artifact is something a builder produces, named by its digest."
+    },
+    "Batches": {
+      "properties": {
+        "sizes": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array",
+          "description": "Sizes are the batch sizes in order; the last repeats."
+        },
+        "pause": {
+          "type": "string",
+          "description": "Pause is how long to wait between batches."
+        },
+        "max_failures": {
+          "type": "integer",
+          "description": "MaxFailures is how many targets may fail before the run halts."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Batches is how switch, activation and check roll out over targets."
+    },
+    "Check": {
+      "properties": {
+        "http": {
+          "$ref": "#/$defs/HTTPCheck",
+          "description": "HTTP requests a URL and expects a status."
+        },
+        "tcp": {
+          "$ref": "#/$defs/TCPCheck",
+          "description": "TCP connects to an address."
+        },
+        "command": {
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "input": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "input"
+                ]
+              }
+            ]
+          },
+          "type": "array",
+          "description": "Command runs an argument list and expects it to exit 0."
+        },
+        "interval": {
+          "type": "string",
+          "description": "Interval is how long to wait between attempts."
+        },
+        "timeout": {
+          "type": "string",
+          "description": "Timeout is how long to keep trying."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Check is one of an HTTP request, a TCP connection or a command, tried at an interval until it passes or its timeout passes."
+    },
+    "Environment": {
+      "properties": {
+        "plan_lifetime": {
+          "type": "string",
+          "description": "PlanLifetime is how long a plan for this environment lives."
+        },
+        "batches": {
+          "$ref": "#/$defs/Batches",
+          "description": "Batches is how per-target steps roll out."
+        },
+        "secrets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SecretSource"
+          },
+          "type": "object",
+          "description": "Secrets says where each secret comes from here."
+        },
+        "targets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Target"
+          },
+          "type": "object",
+          "description": "Targets are named as the trust root names its hosts."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "plan_lifetime",
+        "targets"
+      ],
+      "description": "Environment is where the application is deployed: its targets and how a plan rolls out there."
+    },
+    "HTTPCheck": {
+      "properties": {
+        "url": {
+          "type": "string",
+          "description": "URL is what is requested."
+        },
+        "status": {
+          "type": "integer",
+          "maximum": 599,
+          "minimum": 100,
+          "description": "Status is the status expected."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "url",
+        "status"
+      ],
+      "description": "HTTPCheck requests a URL and expects a status."
+    },
+    "Input": {
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "integer",
+            "boolean"
+          ],
+          "description": "Type is the value's type."
+        },
+        "default": {
+          "description": "Default is used when no value is given."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "description": "Input is a value given on the command line for each plan."
+    },
+    "Runner": {
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "Role is a role that exactly one target of the environment must have."
+        },
+        "target": {
+          "type": "string",
+          "description": "Target is a target the environment must name."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Runner names where a release-scoped step runs: a role that exactly one target of the environment has, or a target."
+    },
+    "Secret": {
+      "properties": {
+        "store": {
+          "type": "string",
+          "description": "Store is the secret store plugin that resolves it."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "store"
+      ],
+      "description": "Secret is a secret named once; where it comes from is given per environment."
+    },
+    "SecretSource": {
+      "properties": {
+        "with": {
+          "description": "With holds the store's own reference fields, which its schema fragment describes."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "with"
+      ],
+      "description": "SecretSource is where a secret comes from in one environment."
+    },
+    "SecretUse": {
+      "properties": {
+        "credential": {
+          "type": "string",
+          "description": "Credential is the name of the systemd credential the program reads."
+        },
+        "file": {
+          "type": "string",
+          "description": "File is a path relative to the service's secret directory."
+        },
+        "env": {
+          "type": "string",
+          "description": "Env is the name of an environment variable."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "SecretUse is how one service or step receives a secret."
+    },
+    "Service": {
+      "properties": {
+        "artifact": {
+          "type": "string",
+          "description": "Artifact is the artifact the service runs."
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "Roles are the roles of the targets the service runs on."
+        },
+        "units": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Units are the systemd units an administrator installed for it."
+        },
+        "activate": {
+          "type": "string",
+          "enum": [
+            "restart",
+            "reload",
+            "none"
+          ],
+          "description": "Activate is how the service is brought onto a new release."
+        },
+        "secrets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SecretUse"
+          },
+          "type": "object",
+          "description": "Secrets are the secrets it receives, each in the form named."
+        },
+        "health": {
+          "$ref": "#/$defs/Check",
+          "description": "Health decides whether the service is healthy after activation."
+        },
+        "before": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Before names graph nodes that come after this service."
+        },
+        "after": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "After names graph nodes that come before this service."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "artifact",
+        "roles",
+        "health"
+      ],
+      "description": "Service is a program that runs where the spec says, brought onto each new release by the built-in steps."
+    },
+    "Spec": {
+      "properties": {
+        "writ": {
+          "type": "integer",
+          "description": "Writ is the spec format version. Only 1 is known."
+        },
+        "application": {
+          "type": "string",
+          "description": "Application is the application's name."
+        },
+        "inputs": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Input"
+          },
+          "type": "object",
+          "description": "Inputs are the values given on the command line for each plan."
+        },
+        "artifacts": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Artifact"
+          },
+          "type": "object",
+          "description": "Artifacts are what builders produce, by name."
+        },
+        "secrets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Secret"
+          },
+          "type": "object",
+          "description": "Secrets are named once here, and given a source per environment."
+        },
+        "services": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Service"
+          },
+          "type": "object",
+          "description": "Services are what runs where; the planner expands each into the built-in steps."
+        },
+        "steps": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Step"
+          },
+          "type": "object",
+          "description": "Steps are the user's own exec steps."
+        },
+        "environments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Environment"
+          },
+          "type": "object",
+          "description": "Environments are where the application is deployed."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "writ",
+        "application",
+        "environments"
+      ],
+      "description": "Spec is what a person writes: one application, in every environment it is deployed to."
+    },
+    "Step": {
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": [
+            "target",
+            "release"
+          ],
+          "description": "Scope is whether the step runs once per target or once per release."
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Roles are the roles of the targets a target-scoped step runs on."
+        },
+        "runner": {
+          "$ref": "#/$defs/Runner",
+          "description": "Runner is where a release-scoped step runs."
+        },
+        "artifact": {
+          "type": "string",
+          "description": "Artifact names the release whose directory the step runs in."
+        },
+        "profile": {
+          "type": "string",
+          "description": "Profile is the access profile the step runs under."
+        },
+        "run": {
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "input": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "input"
+                ]
+              }
+            ]
+          },
+          "type": "array",
+          "minItems": 1,
+          "description": "Run is the command, as an argument list."
+        },
+        "env": {
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "properties": {
+                  "input": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "input"
+                ]
+              }
+            ]
+          },
+          "type": "object",
+          "description": "Env holds plain, non-secret environment variables."
+        },
+        "secrets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SecretUse"
+          },
+          "type": "object",
+          "description": "Secrets are the secrets it receives, each in the form named."
+        },
+        "check": {
+          "$ref": "#/$defs/Check",
+          "description": "Check decides whether the step is done."
+        },
+        "timeout": {
+          "type": "string",
+          "description": "Timeout is how long the step may run before it is stopped."
+        },
+        "rerun": {
+          "type": "string",
+          "enum": [
+            "safe",
+            "unsafe"
+          ],
+          "description": "Rerun says whether the step may run again after an interruption."
+        },
+        "undo": {
+          "oneOf": [
+            {
+              "type": "string",
+              "enum": [
+                "none"
+              ]
+            },
+            {
+              "properties": {
+                "run": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "properties": {
+                          "input": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "input"
+                        ]
+                      }
+                    ]
+                  },
+                  "type": "array",
+                  "minItems": 1
+                },
+                "check": {
+                  "$ref": "#/$defs/Check"
+                }
+              },
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "run",
+                "check"
+              ]
+            }
+          ],
+          "description": "Undo is what reverses the step: none, or a command with its own check."
+        },
+        "skippable": {
+          "type": "boolean",
+          "description": "Skippable allows the step to be skipped, with a reason."
+        },
+        "before": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Before names graph nodes that come after this step."
+        },
+        "after": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "After names graph nodes that come before this step."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "scope",
+        "profile",
+        "run",
+        "check",
+        "timeout",
+        "rerun",
+        "undo"
+      ],
+      "description": "Step is an exec step: a user's command, run on a host under an access profile."
+    },
+    "TCPCheck": {
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "Address is a host and port."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "address"
+      ],
+      "description": "TCPCheck connects to an address."
+    },
+    "Target": {
+      "properties": {
+        "address": {
+          "type": "string",
+          "description": "Address is the host's address."
+        },
+        "port": {
+          "type": "integer",
+          "maximum": 65535,
+          "minimum": 1,
+          "description": "Port is the SSH port; 22 when not given."
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Roles are the roles the target has."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "address"
+      ],
+      "description": "Target is how to reach one host of an environment."
+    }
+  }
+}
