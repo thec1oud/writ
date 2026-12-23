@@ -226,16 +226,23 @@ func TestSigning(t *testing.T) {
 	})
 
 	t.Run("nothing is signed or verified for no purpose", func(t *testing.T) {
-		t.Skip("drafted: refuses the zero purpose")
-
 		// GIVEN a key foo
+		foo := ed25519Key(t)
 		// AND the message bar
+		bar := []byte("bar")
 		// AND the zero purpose, which names no purpose
+		var none signer.Purpose
 
 		// WHEN bar is signed with foo for it
+		_, signErr := newSigner(t, foo).Sign(context.Background(), none, bar)
 		// AND a signature by foo over bar is verified for it
+		outside, err := sshsig.Sign(bytes.NewReader(bar), foo, sshsig.HashSHA512, none.Namespace())
+		require.NoError(t, err)
+		_, verifyErr := signer.Verify(none, bar, outside.Marshal(), keys(foo))
 
 		// THEN both are refused
+		require.ErrorContains(t, signErr, "no purpose")
+		require.ErrorContains(t, verifyErr, "no purpose")
 	})
 
 	t.Run("a signature over another message does not verify", func(t *testing.T) {
@@ -304,14 +311,22 @@ func TestSigning(t *testing.T) {
 	})
 
 	t.Run("a signature whose algorithm is not its key's own is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a signature made as another algorithm than its key's")
-
 		// GIVEN a sk-ecdsa-sha2-nistp256 key foo
+		foo := newSecurityKey(t, ssh.KeyAlgoSKECDSA256, touch)
 		// AND a signature by foo made as webauthn-sk-ecdsa-sha2-nistp256@openssh.com
+		message := []byte("bar")
+		signature := handMade(t, foo.PublicKey(), signer.Approval.Namespace(), message, func(signed []byte) *ssh.Signature {
+			made, err := foo.Sign(rand.Reader, signed)
+			require.NoError(t, err)
+			made.Format = "webauthn-sk-ecdsa-sha2-nistp256@openssh.com"
+			return made
+		})
 
 		// WHEN it is verified against foo
+		_, err := signer.Verify(signer.Approval, message, signature, keys(foo))
 
 		// THEN it is refused, naming the algorithm
+		require.ErrorContains(t, err, "webauthn-sk-ecdsa-sha2-nistp256@openssh.com")
 	})
 
 	t.Run("an RSA signature made with SHA-1 is refused", func(t *testing.T) {

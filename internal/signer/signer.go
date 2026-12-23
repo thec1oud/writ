@@ -35,6 +35,14 @@ func (purpose Purpose) Namespace() string { return purpose.name + "@writ.thec1ou
 // String returns the purpose's name.
 func (purpose Purpose) String() string { return purpose.name }
 
+// named refuses the zero purpose, which names none.
+func (purpose Purpose) named() error {
+	if purpose.name == "" {
+		return errors.New("no purpose given: a signature is made and verified for one")
+	}
+	return nil
+}
+
 // hash is the one hash writ makes and accepts, as ssh-keygen makes them.
 const hash = sshsig.HashSHA512
 
@@ -119,6 +127,9 @@ type Verified struct {
 // It refuses a key writ does not accept, a hash other than sha512, an RSA
 // signature made with SHA-1, and a FIDO2 signature without a touch.
 func Verify(purpose Purpose, message, signature []byte, keys []ssh.PublicKey) (Verified, error) {
+	if err := purpose.named(); err != nil {
+		return Verified{}, err
+	}
 	parsed, err := sshsig.ParseSignature(signature)
 	if err != nil {
 		return Verified{}, fmt.Errorf("not an SSH signature: %w", err)
@@ -220,6 +231,9 @@ func (signer keySigner) Sign(ctx context.Context, purpose Purpose, message []byt
 // signs wrongly, or a security key that signs without a touch, is caught
 // before anything is sent.
 func sign(key ssh.Signer, purpose Purpose, message []byte) ([]byte, error) {
+	if err := purpose.named(); err != nil {
+		return nil, err
+	}
 	signature, err := sshsig.Sign(bytes.NewReader(message), key, hash, purpose.Namespace())
 	if err != nil {
 		return nil, fmt.Errorf("signing with %s: %w", Fingerprint(key.PublicKey()), err)
