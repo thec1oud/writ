@@ -241,7 +241,8 @@ func TestHashing(t *testing.T) {
 	})
 
 	t.Run("a secret is covered by its reference and pinned version, never its value", func(t *testing.T) {
-		// GIVEN a plan foo referencing the secret fred at a pinned version
+		// GIVEN a plan foo referencing the secret fred at a pinned version,
+		// delivered to the step quux
 		foo := store(t, fixture())
 
 		// WHEN foo is serialised
