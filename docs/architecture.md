@@ -1,7 +1,8 @@
 # Architecture
 
-**Status: designed, and being built.** The spec, the plan format, the planner
-and plan rendering exist; nothing deploys yet. Each part below names the
+**Status: designed, and being built.** The spec, the plan format, the planner,
+plan rendering, and signed approvals, authorship and break-glass statements
+exist; nothing deploys yet. Each part below names the
 decision record in [adr/](adr/) that settles it. Where this page and an accepted ADR disagree, the
 ADR is right.
 
@@ -259,6 +260,14 @@ same format, signed by whoever made it, so "not the plan's author" is checked
 against a signature, not a claim. An approval naming no run is consumed by the
 first run of its plan; a second run needs a new set of approvals naming it
 ([ADR 0046](adr/0046-approvals-are-signed-attestations-that-may-name-a-run.md)).
+An SSH key signs with an SSH signature (SSHSIG) over the envelope's
+pre-authentication encoding, in a namespace of its own for each purpose, so
+that a signature made for one purpose, or for a git commit, never counts for
+another. Hosts accept the plain keys OpenSSH 9.6 accepts by default, RSA from
+2048 bits, and read from a FIDO2 signature whether the person touched the key
+and gave its PIN. The envelope and the Statement are writ's own code, and
+their formats are specified in [attestations.md](attestations.md)
+([ADR 0061](adr/0061-attestations-in-writs-own-code-signed-as-ssh-signatures.md)).
 
 **What is signed is what is seen.** The approving command computes the hash
 itself from the plan's bytes, never signs a hash it was given, and renders the
