@@ -186,7 +186,7 @@ func toJSON(document []byte) ([]byte, error) {
 		if errors.Is(err, io.EOF) {
 			return nil, problem("(spec)", "empty")
 		}
-		return nil, problem("(spec)", "not YAML: "+yamlReason(err))
+		return nil, problem("(spec)", yamlReason(err))
 	}
 	var extra yaml.Node
 	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
@@ -201,16 +201,6 @@ func toJSON(document []byte) ([]byte, error) {
 		return nil, err
 	}
 	return buffer.Bytes(), nil
-}
-
-// yamlReason keeps the parser's own message, which names a line and never
-// quotes the document.
-func yamlReason(err error) string {
-	message := err.Error()
-	if index := strings.Index(message, "\n"); index >= 0 {
-		message = message[:index]
-	}
-	return message
 }
 
 func writeNode(node *yaml.Node, encoder *jsontext.Encoder, path string) error {

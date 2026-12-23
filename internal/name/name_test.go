@@ -43,15 +43,17 @@ func TestNames(t *testing.T) {
 		}
 	})
 
-	t.Run("a service unit's name ends in .service and holds only the characters systemd allows", func(t *testing.T) {
-		// GIVEN service unit names systemd accepts, a template instance and an
-		// escape included
-		valid := []string{"foo.service", "foo@bar.service", "foo-bar_baz.qux:1.service", `foo\x2dbar.service`}
-		// AND names it does not, or of another unit type
-		invalid := []string{"foo", "foo.socket", "foo bar.service", "foo/bar.service", ".service"}
+	t.Run("a service unit's name is one systemd can start: plain or a template's instance, at most 255 characters", func(t *testing.T) {
+		// GIVEN names of service units systemd can start: plain, an escape, a
+		// template's instance, an instance holding @, 255 characters long
+		valid := []string{"foo.service", "foo-bar_baz.qux:1.service", `foo\x2dbar.service`, "foo@bar.service", "foo@bar@baz.service", "f" + strings.Repeat("o", 246) + ".service"}
+		// AND names it cannot: of another unit type or none, holding a
+		// character systemd refuses, with no prefix, a template itself, 256
+		// characters long
+		invalid := []string{"foo", "foo.socket", "foo bar.service", "foo/bar.service", ".service", "@foo.service", "@.service", "foo@.service", "f" + strings.Repeat("o", 247) + ".service"}
 
 		// WHEN each is checked
-		// THEN each systemd accepts is a service unit's name, and each other is not
+		// THEN each systemd can start is a service unit's name, and each other is not
 		for _, each := range valid {
 			require.True(t, name.ServiceUnit(each), each)
 		}

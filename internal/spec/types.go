@@ -42,8 +42,9 @@ type Input struct {
 type Artifact struct {
 	// Builder is the plugin used when a plan gives no source of its own.
 	Builder string `json:"builder,omitzero"`
-	// With holds the builder's own fields, which its schema fragment describes.
-	With jsontext.Value `json:"with,omitzero"`
+	// With holds the builder's own fields, as an object, which its schema
+	// fragment describes.
+	With jsontext.Value `json:"with,omitzero" jsonschema:"type=object"`
 }
 
 // Secret is a secret named once; where it comes from is given per environment.
@@ -54,8 +55,9 @@ type Secret struct {
 
 // SecretSource is where a secret comes from in one environment.
 type SecretSource struct {
-	// With holds the store's own reference fields, which its schema fragment describes.
-	With jsontext.Value `json:"with"`
+	// With holds the store's own reference fields, as an object, which its
+	// schema fragment describes.
+	With jsontext.Value `json:"with" jsonschema:"type=object"`
 }
 
 // SecretUse is how one service or step receives a secret. At most one form
@@ -77,7 +79,8 @@ type Service struct {
 	// Roles are the roles of the targets the service runs on.
 	Roles []string `json:"roles" jsonschema:"minItems=1"`
 	// Units are the systemd service units an administrator installed for it,
-	// each named once: at least one, or none for a service activated by none.
+	// each a unit that can be started, plain or a template's instance, and
+	// named once: at least one, or none for a service activated by none.
 	Units []string `json:"units,omitzero"`
 	// Activate is how the service is brought onto a new release.
 	Activate string `json:"activate,omitzero" jsonschema:"enum=restart,enum=reload,enum=none"`
@@ -148,8 +151,9 @@ type Check struct {
 	// Profile is the access profile a service's health command runs under.
 	// A step's check runs under the step's own profile and names none.
 	Profile string `json:"profile,omitzero"`
-	// Interval is how long to wait between attempts; 2s when not given.
-	Interval Duration `json:"interval,omitzero"`
+	// Interval is how long to wait between attempts, longer than zero; 2s
+	// when not given.
+	Interval *Duration `json:"interval,omitzero"`
 	// Timeout is how long to keep trying.
 	Timeout Duration `json:"timeout"`
 }
@@ -158,9 +162,10 @@ type Check struct {
 // gives no interval (ADR 0060).
 const DefaultInterval = 2 * time.Second
 
-// IntervalOrDefault returns the check's interval, or DefaultInterval.
+// IntervalOrDefault returns the check's interval, or DefaultInterval when it
+// gives none.
 func (check Check) IntervalOrDefault() time.Duration {
-	if check.Interval.Duration == 0 {
+	if check.Interval == nil {
 		return DefaultInterval
 	}
 	return check.Interval.Duration

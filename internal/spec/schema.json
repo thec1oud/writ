@@ -10,7 +10,8 @@
           "description": "Builder is the plugin used when a plan gives no source of its own."
         },
         "with": {
-          "description": "With holds the builder's own fields, which its schema fragment describes."
+          "type": "object",
+          "description": "With holds the builder's own fields, as an object, which its schema\nfragment describes."
         }
       },
       "additionalProperties": false,
@@ -78,7 +79,7 @@
         },
         "interval": {
           "type": "string",
-          "description": "Interval is how long to wait between attempts; 2s when not given."
+          "description": "Interval is how long to wait between attempts, longer than zero; 2s\nwhen not given."
         },
         "timeout": {
           "type": "string",
@@ -200,7 +201,8 @@
     "SecretSource": {
       "properties": {
         "with": {
-          "description": "With holds the store's own reference fields, which its schema fragment describes."
+          "type": "object",
+          "description": "With holds the store's own reference fields, as an object, which its\nschema fragment describes."
         }
       },
       "additionalProperties": false,
@@ -248,7 +250,7 @@
             "type": "string"
           },
           "type": "array",
-          "description": "Units are the systemd service units an administrator installed for it,\neach named once: at least one, or none for a service activated by none."
+          "description": "Units are the systemd service units an administrator installed for it,\neach a unit that can be started, plain or a template's instance, and\nnamed once: at least one, or none for a service activated by none."
         },
         "activate": {
           "type": "string",

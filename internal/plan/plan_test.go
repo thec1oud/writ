@@ -432,6 +432,9 @@ func TestLoading(t *testing.T) {
 			"a restart with no units": {func(document map[string]any) {
 				delete(stepOf(document, "corge.qux.activate"), "units")
 			}, "steps[corge.qux.activate].units", "names its units"},
+			"a unit systemd cannot start": {func(document map[string]any) {
+				stepOf(document, "corge.qux.activate")["units"] = []any{"qux@.service"}
+			}, "steps[corge.qux.activate].units[0]", "service unit"},
 			"a member another kind of step has": {func(document map[string]any) {
 				stepOf(document, "corge.baz.receive")["run"] = []any{"/bin/true"}
 			}, "steps[corge.baz.receive].run", "not a member of this kind"},

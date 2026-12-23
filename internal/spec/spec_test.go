@@ -242,6 +242,36 @@ func TestDecoding(t *testing.T) {
 		// AND bar is not silently ignored
 		requireRefused(t, err, "(spec)", "more than one document")
 	})
+
+	t.Run("a document that is not YAML is refused by line, and the error never quotes it", func(t *testing.T) {
+		// GIVEN each spec foo that the YAML parser refuses, one case each, with
+		// the one problem it is refused with and the text of foo the error
+		// must not hold
+		for name, testCase := range map[string]struct{ document, reason, withheld string }{
+			"an unknown escape":                   {"writ: 1\napplication: \"bar\\q\"\n", "not YAML: line 2: found unknown escape character", "bar"},
+			"an unclosed flow sequence":           {"writ: 1\napplication: [bar\n", "not YAML: line 3: did not find expected ',' or ']'", "bar"},
+			"an alias to no anchor":               {"writ: 1\napplication: *bar\n", "line 2: aliases are not allowed", "bar"},
+			"a tag with a character YAML refuses": {"writ: 1\napplication: !bar^baz qux\n", "not YAML: line 2", "^"},
+			"a byte that is not UTF-8":            {"writ: 1\napplication: bar\xff\n", "not YAML: invalid leading UTF-8 octet", "255"},
+			"a control character":                 {"writ: 1\napplication: bar\x01\n", "not YAML: control characters are not allowed", "value"},
+			"flow collections too deep":           {"writ: 1\napplication: " + strings.Repeat("[", 10001) + "\n", "not YAML: line 2: exceeded max depth of 10000", "[["},
+			"a block scalar indented by zero":     {"writ: 1\napplication: |0\n  bar\n", "not YAML: line 2: found an indentation indicator equal to 0", "bar"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN foo is decoded
+				_, err := decode(t, testCase.document, spec.Options{})
+
+				// THEN it is refused with that one problem, naming the line
+				// where the parser gives one
+				var refusal *spec.Error
+				require.ErrorAs(t, err, &refusal)
+				require.Equal(t, []spec.Problem{{Path: "(spec)", Reason: testCase.reason}}, refusal.Problems)
+
+				// AND no text of foo appears in the error
+				require.NotContains(t, err.Error(), testCase.withheld)
+			})
+		}
+	})
 }
 
 type countingReader struct {
@@ -371,6 +401,66 @@ func TestValidating(t *testing.T) {
 
 		// THEN it is refused, naming artifacts.foo.with and bar
 		requireRefused(t, err, "artifacts.foo.with", "the plugin bar describes no fields")
+	})
+
+	t.Run("a plugin's with holds its fields as an object, never one input reference standing for them all", func(t *testing.T) {
+		// GIVEN plugins foo and qux whose fragments accept anything under with,
+		// and a declared input bar
+		fragments := map[string][]byte{"foo": []byte(`{}`), "qux": []byte(`{}`)}
+		reference := map[string]any{"input": "bar"}
+		// AND, one case each, the artifact foo built by foo or the secret qux
+		// kept in qux, with something other than an object of fields under with
+		for name, testCase := range map[string]struct {
+			field  string
+			with   any
+			path   string
+			reason string
+		}{
+			"an artifact's list":                {"artifact", []any{1}, "artifacts.foo.with", ""},
+			"an artifact's string":              {"artifact", "baz", "artifacts.foo.with", ""},
+			"an artifact's null":                {"artifact", nil, "artifacts.foo.with", ""},
+			"an artifact's input reference":     {"artifact", reference, "artifacts.foo.with", "an input reference stands for one field"},
+			"a secret source's list":            {"secret", []any{1}, "environments.grault.secrets.qux.with", ""},
+			"a secret source's number":          {"secret", 7, "environments.grault.secrets.qux.with", ""},
+			"a secret source's null":            {"secret", nil, "environments.grault.secrets.qux.with", ""},
+			"a secret source's input reference": {"secret", reference, "environments.grault.secrets.qux.with", "an input reference stands for one field"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				document := valid()
+				document["inputs"] = map[string]any{"bar": map[string]any{"type": "string", "default": "baz"}}
+				switch testCase.field {
+				case "artifact":
+					at(document, "artifacts.foo")["builder"] = "foo"
+					at(document, "artifacts.foo")["with"] = testCase.with
+				default:
+					document["secrets"] = map[string]any{"qux": map[string]any{"store": "qux"}}
+					at(document, "environments.grault")["secrets"] = map[string]any{"qux": map[string]any{"with": testCase.with}}
+				}
+
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, document), spec.Options{Fragments: fragments})
+
+				// THEN it is refused at that with
+				requireRefused(t, err, testCase.path, testCase.reason)
+			})
+		}
+	})
+
+	t.Run("an input reference stands for a plugin's field wherever it is under with", func(t *testing.T) {
+		// GIVEN a plugin foo whose fragment accepts anything under with, and a declared input bar
+		fragments := map[string][]byte{"foo": []byte(`{}`)}
+		document := valid()
+		document["inputs"] = map[string]any{"bar": map[string]any{"type": "string", "default": "baz"}}
+
+		// AND the artifact foo built by foo, with references to bar as a field and inside one
+		at(document, "artifacts.foo")["builder"] = "foo"
+		at(document, "artifacts.foo")["with"] = map[string]any{"qux": map[string]any{"input": "bar"}, "quux": []any{map[string]any{"input": "bar"}}}
+
+		// WHEN the spec is decoded
+		_, err := decode(t, text(t, document), spec.Options{Fragments: fragments})
+
+		// THEN it is accepted
+		require.NoError(t, err)
 	})
 }
 
@@ -839,6 +929,7 @@ func TestChecks(t *testing.T) {
 			"reloaded with no units":          {func(service map[string]any) { service["activate"] = "reload"; delete(service, "units") }, "services.bar.units"},
 			"a unit that is not a service":    {func(service map[string]any) { service["units"] = []any{"bar.socket"} }, "services.bar.units[0]"},
 			"a unit path":                     {func(service map[string]any) { service["units"] = []any{"/etc/bar.service"} }, "services.bar.units[0]"},
+			"a template":                      {func(service map[string]any) { service["units"] = []any{"bar@.service"} }, "services.bar.units[0]"},
 			"activated by none with no units": {func(service map[string]any) { service["activate"] = "none"; delete(service, "units") }, ""},
 			"a template instance":             {func(service map[string]any) { service["units"] = []any{"bar@baz.service"} }, ""},
 		} {
@@ -871,6 +962,7 @@ func TestChecks(t *testing.T) {
 			"a port that is not one":  {map[string]any{"tcp": map[string]any{"address": "foo.invalid:99999"}, "timeout": "30s"}, "services.bar.health.tcp.address"},
 			"no timeout":              {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}}, "services.bar.health.timeout"},
 			"a timeout of zero":       {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}, "timeout": "0s"}, "services.bar.health.timeout"},
+			"an interval of zero":     {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}, "interval": "0s", "timeout": "30s"}, "services.bar.health.interval"},
 			"two ways of checking":    {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}, "command": []any{"bin/bar"}, "timeout": "1s"}, "services.bar.health"},
 		} {
 			t.Run(name, func(t *testing.T) {

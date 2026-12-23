@@ -564,12 +564,27 @@ func cut(targets []string, sizes []int) [][]string {
 }
 
 // resolveFields resolves each input reference in a plugin's fields to the
-// input's value, as a JSON value of the input's type (ADR 0058).
+// input's value, as a JSON value of the input's type (ADR 0058). The fields
+// are an object, and a reference stands for one of them or a value inside
+// one, never for the object itself, as the spec checks (ADR 0060).
 func (p *planning) resolveFields(fields jsontext.Value) jsontext.Value {
 	if len(fields) == 0 {
 		return jsontext.Value("{}")
 	}
-	resolved, err := p.resolveValue(fields)
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(fields, &members); err != nil {
+		p.add("environments."+p.environmentName+".secrets", "a store's fields cannot be read")
+		return jsontext.Value("{}")
+	}
+	for key, member := range members {
+		resolved, err := p.resolveValue(member)
+		if err != nil {
+			p.add("environments."+p.environmentName+".secrets", "a store's fields cannot be read")
+			return jsontext.Value("{}")
+		}
+		members[key] = resolved
+	}
+	resolved, err := json.Marshal(members)
 	if err != nil {
 		p.add("environments."+p.environmentName+".secrets", "a store's fields cannot be read")
 		return jsontext.Value("{}")

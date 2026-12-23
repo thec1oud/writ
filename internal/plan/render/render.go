@@ -594,7 +594,7 @@ func (w *writer) check(indent int, label, at string, check plan.Check) {
 }
 
 // json shows a plugin's fields as JSON, with every string Go-quoted and
-// checked, members in canonical order.
+// checked, members sorted by their names' bytes.
 func (w *writer) json(at string, value jsontext.Value) string {
 	switch value.Kind() {
 	case '{':
