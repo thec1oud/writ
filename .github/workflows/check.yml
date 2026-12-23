@@ -31,9 +31,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # The only module with dependencies so far. Add the others' go.sum
-          # here when they have one.
-          cache-dependency-path: tools/go.sum
+          # Every module's go.sum, so a change to any module's dependencies
+          # changes the key, and a module that gains a go.sum is covered.
+          cache-dependency-path: "**/go.sum"
 
       # The pinned golangci-lint takes about a minute to build; reuse it until
       # its pin changes.
