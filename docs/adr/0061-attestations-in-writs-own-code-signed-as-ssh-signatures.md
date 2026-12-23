@@ -1,6 +1,6 @@
 # ADR 0061 — Attestations are DSSE envelopes of in-toto Statements in writ's own code, signed as SSH signatures under names at writ.thec1oud.uk
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-24
 
