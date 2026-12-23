@@ -107,7 +107,7 @@ signatures (SSHSIG) made through `golang.org/x/crypto` and verified with
   so, as in-toto allows.
 - No statement carries a time stated by its signer (ADR 0040).
 - **Approval** (subject: the plan hash): the environment, taken from the plan
-  itself; the reason, never empty; optionally the run it allows, a name as
+  itself; the reason, never empty or blank; optionally the run it allows, a name as
   writ's names are written (ADR 0060); optionally the gate it opens, a step's
   name (ADR 0029). Approving takes the plan's bytes, reads them
   as a plan (ADR 0058) and hashes them as the plan format does, so there is
@@ -116,7 +116,7 @@ signatures (SSHSIG) made through `golang.org/x/crypto` and verified with
   the author.
 - **Break-glass** (subject: the artifact's digest): the environment, the
   commit as 40 or 64 lowercase hex digits, the digest of the source bundle
-  and the reason, never empty.
+  and the reason, never empty or blank.
 - **A break-glass statement's digest**, which a plan names (ADR 0051), is the
   SHA-256 of the envelope's payload, not of the envelope, whose bytes can
   change without changing what was signed.

@@ -67,7 +67,7 @@ Subject: the plan's hash, the SHA-256 of its stored bytes
 | Field | | |
 |---|---|---|
 | `environment` | required | The plan's environment. An approval whose environment differs from the plan's is refused. |
-| `reason` | required | Why the approver approves. Never empty. |
+| `reason` | required | Why the approver approves. Never empty or blank. |
 | `run` | optional | The run this approval allows, as a name ([ADR 0060](adr/0060-the-spec-format-with-shared-releases-and-bound-edges.md)). An approval naming no run is used up by the first run of its plan. |
 | `gate` | optional | The gate this approval opens, as the gate step's name ([ADR 0029](adr/0029-mid-run-control-and-gates.md)). |
 
@@ -90,7 +90,7 @@ Subject: the digest of the artifact it lets be installed without provenance.
 | `environment` | required | The one environment it is for. |
 | `commit` | required | The commit the artifact was built from: 40 or 64 lowercase hex digits. |
 | `source` | required | The digest of the git bundle kept with it, as `sha256:<hex>`. |
-| `reason` | required | Why no hosted build could be had. Never empty. |
+| `reason` | required | Why no hosted build could be had. Never empty or blank. |
 
 A plan names a break-glass statement by the SHA-256 of the envelope's
 payload, written `sha256:<hex>`, never by the envelope's bytes, which can
