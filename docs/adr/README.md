@@ -77,6 +77,9 @@ pull request that brings it, as the last change before merging, and its
 | [0059](0059-a-plan-is-rendered-from-its-bytes-with-every-string-quoted-and-invisible-characters-refused.md) | A plan is rendered for approval from its own bytes, with every string quoted, invisible and bidirectional characters refused, and only facts the plan names | Accepted |
 | [0060](0060-the-spec-format-with-shared-releases-and-bound-edges.md) | The spec declares services, steps as a graph, and environments; releases are shared by digest, every command names its profile, and every edge binds or is refused | Accepted |
 | [0061](0061-attestations-in-writs-own-code-signed-as-ssh-signatures.md) | Attestations are DSSE envelopes of in-toto Statements in writ's own code, signed as SSH signatures under names at writ.thec1oud.uk | Accepted |
+| [0062](0062-the-trust-root-document-format.md) | The trust root is one canonical JSON document of a versioned format, in a DSSE envelope signed by its admins | Proposed |
+| [0063](0063-the-cedar-schema-and-the-default-policies.md) | Policy is evaluated with cedar-go against writ's own Cedar schema, with writ's defaults as forbid policies no trust root can remove | Proposed |
+| [0064](0064-the-signed-request-format.md) | A request to a host is a canonical JSON document in a DSSE envelope, naming the host it is for, its reason and its step | Proposed |
 
 ## Writing one
 
