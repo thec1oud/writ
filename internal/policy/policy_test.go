@@ -32,6 +32,79 @@ func TestAuthorising(t *testing.T) {
 
 		// THEN only the first is allowed
 	})
+
+	t.Run("a plan's action is allowed only if it is allowed for the environment and for every step", func(t *testing.T) {
+		t.Skip("drafted: authorises apply for the environment and for each step")
+
+		// GIVEN a policy permitting foo to apply in environment bar
+		// AND a policy forbidding apply on exec steps whose profile is baz
+		// AND a plan for bar with an exec step qux under baz, and other steps
+
+		// WHEN foo applies the plan
+
+		// THEN it is refused, naming qux and the forbidding policy
+	})
+
+	t.Run("a step whose profile its environment does not list is refused before any policy", func(t *testing.T) {
+		t.Skip("drafted: refuses a step whose profile the environment does not list")
+
+		// GIVEN an environment foo listing the profile bar
+		// AND a policy permitting baz everything in foo
+		// AND a plan for foo with a step qux under the profile quux
+
+		// WHEN baz applies the plan
+
+		// THEN it is refused, naming qux and quux
+	})
+
+	t.Run("a request a policy fails to evaluate is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a request when a policy errors, whatever the others say")
+
+		// GIVEN a policy permitting foo to apply in environment bar
+		// AND a forbid policy baz whose condition errors for the request,
+		// such as by an integer overflow
+
+		// WHEN foo applies in bar
+
+		// THEN it is refused, naming baz
+	})
+
+	t.Run("a refusal names the reason the forbidding policy gives", func(t *testing.T) {
+		t.Skip("drafted: names a forbidding policy and its @reason")
+
+		// GIVEN a policy permitting foo to freeze environment bar
+		// AND a policy baz forbidding it, annotated @reason("qux")
+
+		// WHEN foo freezes bar
+
+		// THEN it is refused, naming baz and qux
+	})
+}
+
+func TestAgents(t *testing.T) {
+	t.Run("an agent may never approve, open a gate, thaw, unlock, decide or propose a trust root", func(t *testing.T) {
+		t.Skip("drafted: forbids agents the actions ADR 0031 keeps from them, whatever policy permits")
+
+		// GIVEN an agent foo
+		// AND a policy permitting foo everything in environment bar
+		// AND each action, one case each:
+		//   approve, open-gate, thaw, unlock, decide, propose-trust-root
+
+		// WHEN foo asks for it
+
+		// THEN it is refused, naming writ's default
+	})
+
+	t.Run("an agent may apply in production only a plan people approved", func(t *testing.T) {
+		t.Skip("drafted: counts no agent's approval for an agent's apply")
+
+		// GIVEN an agent foo permitted to apply in environment bar of tier production
+		// AND a plan for bar approved by the agent baz and the CI identity qux
+
+		// WHEN foo applies the plan
+
+		// THEN it is refused, no person's approval counted
+	})
 }
 
 func TestApprovalsNeeded(t *testing.T) {
@@ -159,6 +232,37 @@ func TestApprovalsNeeded(t *testing.T) {
 		// WHEN the approvals are counted
 
 		// THEN only baz's counts
+	})
+}
+
+func TestCountingApprovals(t *testing.T) {
+	t.Run("an approval counts only by a person permitted to approve there", func(t *testing.T) {
+		t.Skip("drafted: counts an approval only by a person allowed to approve in the environment")
+
+		// GIVEN an environment foo
+		// AND approvals of a plan for foo, one case each:
+		//   by the person bar, permitted to approve in foo (counted),
+		//   by the person baz, not permitted to approve in foo,
+		//   by the CI identity qux, permitted to approve in foo,
+		//   by the person quux, with a key the trust root revokes outright
+
+		// WHEN the approvals are counted
+
+		// THEN only bar's counts
+	})
+
+	t.Run("a key revoked from a time counts only for an approval the host saw before it", func(t *testing.T) {
+		t.Skip("drafted: judges a revoked approver's approval by when the host first saw it")
+
+		// GIVEN the person foo, permitted to approve in environment bar,
+		// whose key is revoked from the time baz
+		// AND foo's approval of a plan for bar, first seen, one case each:
+		//   before baz (counted),
+		//   after baz
+
+		// WHEN the approvals are counted
+
+		// THEN foo's counts in the first case only
 	})
 }
 

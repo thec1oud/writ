@@ -225,6 +225,18 @@ func TestSigning(t *testing.T) {
 		require.ErrorContains(t, err, `"approval@writ.thec1oud.uk"`)
 	})
 
+	t.Run("every purpose signs in a namespace of its own", func(t *testing.T) {
+		t.Skip("drafted: gives requests and trust roots namespaces of their own")
+
+		// GIVEN the purposes approval, authorship, break-glass, request and trust-root
+		// AND a message foo signed for each
+
+		// WHEN each signature is verified for each other purpose
+
+		// THEN it is refused
+		// AND each purpose's namespace is <purpose>@writ.thec1oud.uk
+	})
+
 	t.Run("nothing is signed or verified for no purpose", func(t *testing.T) {
 		// GIVEN a key foo
 		foo := ed25519Key(t)

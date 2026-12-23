@@ -544,7 +544,7 @@ func TestVerifyingEnvelopes(t *testing.T) {
 		// WHEN foo is verified as an approval
 		// AND bar is verified as a request
 
-		// THEN both are refused, naming the payload type found
+		// THEN both are refused, naming the namespace each was signed in
 	})
 
 	t.Run("an envelope whose payload is not an in-toto Statement is refused", func(t *testing.T) {
@@ -703,14 +703,15 @@ func TestSigningRequests(t *testing.T) {
 	t.Run("a request holds every field a host checks", func(t *testing.T) {
 		t.Skip("drafted: a request holds every field a host checks")
 
-		// GIVEN the principal foo, the action apply, the environment bar,
-		// the run baz, a plan hash and the lease epoch 1
+		// GIVEN the principal foo, the action skip, the host bar, the
+		// environment baz, the run qux, a plan hash, the lease epoch 1, the
+		// step quux and the reason corge
 
-		// WHEN a request is made and signed
+		// WHEN a request is made and signed at the time grault
 		// request, err := attest.Request(ctx, fields, signer)
 
 		// THEN its payload holds each of those values
-		// AND a nonce and the time
+		// AND a nonce of 32 bytes, as 64 lowercase hex digits, and grault
 	})
 
 	t.Run("two requests never share a nonce", func(t *testing.T) {
@@ -723,15 +724,87 @@ func TestSigningRequests(t *testing.T) {
 		// THEN their nonces differ
 	})
 
-	t.Run("a request for an action outside the policy's actions cannot be made", func(t *testing.T) {
-		t.Skip("drafted: refuses a request for an unknown action")
+	t.Run("a request for an action no host is asked to perform cannot be made", func(t *testing.T) {
+		t.Skip("drafted: refuses a request for an action hosts do not perform")
 
-		// GIVEN the action foo, which is not one of the policy's actions
+		// GIVEN each action, one case each:
+		//   foo, which is not one of the policy's actions,
+		//   plan, approve, propose-trust-root and break-glass, which are
+		//   authorised from attestations, never requested of a host
 
-		// WHEN a request for foo is made
+		// WHEN a request for it is made
 
 		// THEN it is refused
 		// AND nothing is signed
+	})
+
+	t.Run("a request for a run's action names the run, the plan and an epoch", func(t *testing.T) {
+		t.Skip("drafted: refuses a run's action without its run, plan or epoch")
+
+		// GIVEN each of apply, resume, retry, skip, decide, open-gate and
+		// roll-back, with fields foo missing, one case each:
+		//   the run,
+		//   the plan,
+		//   an epoch of at least 1
+
+		// WHEN a request is made
+
+		// THEN it is refused, naming the field
+	})
+
+	t.Run("only inspect and a run's actions may name a run", func(t *testing.T) {
+		t.Skip("drafted: refuses a run, a plan or an epoch outside a run's actions and inspect")
+
+		// GIVEN each of unlock, freeze and thaw, with a run foo, one case each:
+		//   a run, a plan, an epoch
+		// AND an inspect request naming the run foo and its plan
+
+		// WHEN each request is made
+
+		// THEN only the inspect request is made
+	})
+
+	t.Run("a step is named by exactly the actions that act on one", func(t *testing.T) {
+		t.Skip("drafted: requires a step of retry, skip, decide and open-gate, and refuses one elsewhere")
+
+		// GIVEN, one case each:
+		//   each of retry, skip, decide and open-gate without a step,
+		//   each other action with the step foo
+
+		// WHEN a request is made
+
+		// THEN it is refused, naming the step
+	})
+
+	t.Run("a reason is given for exactly the actions that change something", func(t *testing.T) {
+		t.Skip("drafted: requires a reason of apply, skip, decide, roll-back, unlock, freeze and thaw, and refuses one elsewhere")
+
+		// GIVEN, one case each:
+		//   each of apply, skip, decide, roll-back, unlock, freeze and thaw
+		//   with no reason, or a blank one,
+		//   each of inspect, resume, retry and open-gate with the reason foo
+
+		// WHEN a request is made
+
+		// THEN it is refused, naming the reason
+	})
+
+	t.Run("a request is accepted only as it was signed", func(t *testing.T) {
+		t.Skip("drafted: verifies a request and reads only its verified payload")
+
+		// GIVEN a request foo signed by bar
+		// AND copies of foo, one case each:
+		//   signed by baz,
+		//   with a payload not in canonical form,
+		//   with an unknown member qux,
+		//   with a field broken after signing, such as a nonce of 31 bytes,
+		//   with an epoch beyond 2^53-1
+
+		// WHEN each is verified against bar's key
+		// request, err := attest.VerifyRequest(envelope, keys)
+
+		// THEN only foo is accepted, with every field it was made with
+		// AND bar as its signer
 	})
 }
 

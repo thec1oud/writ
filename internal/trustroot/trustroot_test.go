@@ -21,12 +21,66 @@ func TestLoading(t *testing.T) {
 		//   a host without a pinned SSH host key or a deploy user,
 		//   a tier with no longest plan lifetime,
 		//   an environment allowing an access profile the document does not define,
-		//   an access profile named builtin, which the built-in steps' profile holds
+		//   an access profile named builtin, which the built-in steps' profile holds,
+		//   a document not in canonical form,
+		//   a format other than 1,
+		//   a key written with a comment, or of a type writ does not accept,
+		//   a key whose storage is fido2 but whose type is not a FIDO2 type, or the reverse,
+		//   one key held twice, by two identities, or by an identity and a host,
+		//   an admin who is not a person,
+		//   solo: true in an environment whose tier is not production,
+		//   an environment naming a host the document does not hold,
+		//   a list of names out of order, or holding a name twice
 
 		// WHEN foo is loaded
 		// _, err := trustroot.Load(document)
 
 		// THEN it is refused, naming the reason
+	})
+
+	t.Run("a version is loaded only when a threshold of its own admins signed it", func(t *testing.T) {
+		t.Skip("drafted: loads a version only with a threshold of its own admins' signatures")
+
+		// GIVEN a trust root foo with admins bar, baz and qux and a threshold of two
+		// AND foo signed, one case each:
+		//   by bar and baz (loaded),
+		//   by bar alone,
+		//   by bar with two of bar's keys,
+		//   by bar and by quux, who is not an admin,
+		//   by bar, and by baz in another namespace than trust-root@writ.thec1oud.uk
+
+		// WHEN foo is loaded
+
+		// THEN only the first is loaded
+		// AND each other is refused, naming the threshold and the admins that counted
+	})
+
+	t.Run("a policy that breaks writ's Cedar schema, or names what the trust root does not hold, is refused", func(t *testing.T) {
+		t.Skip("drafted: validates every policy when the trust root is loaded")
+
+		// GIVEN a trust root foo with a policy bar, one case each:
+		//   that is not Cedar,
+		//   that holds two policies,
+		//   naming an action writ does not have,
+		//   reading an attribute its resource does not have,
+		//   naming the tier prod, which is not a tier,
+		//   naming the person baz, whom foo does not name,
+		//   naming the environment qux, which foo does not name
+
+		// WHEN foo is loaded
+
+		// THEN it is refused, naming bar and the reason
+	})
+
+	t.Run("a trust root is named by the SHA-256 of its document", func(t *testing.T) {
+		t.Skip("drafted: names a trust root by its document's digest, whatever its envelope")
+
+		// GIVEN a trust root foo
+		// AND a copy of foo signed by one more admin
+
+		// WHEN both are loaded
+
+		// THEN their digests are equal, the SHA-256 of foo's document
 	})
 }
 
@@ -50,7 +104,7 @@ func TestPinning(t *testing.T) {
 		t.Skip("drafted: trusts a chain only from its pinned version")
 
 		// GIVEN versions 1 to 3 of a trust root in a store
-		// AND version 1 pinned by its hash
+		// AND version 1 pinned by its number and its digest
 		// AND, one case each:
 		//   versions 2 and 3 properly signed (version 3 is trusted),
 		//   version 2 replaced in the store by a version signed by other admins,
@@ -110,6 +164,20 @@ func TestRotating(t *testing.T) {
 
 		// THEN it is refused, naming the version expected
 		// AND version 2 stays held
+	})
+
+	t.Run("a revoked key never counts for a trust root's signatures", func(t *testing.T) {
+		t.Skip("drafted: counts no revoked key towards a rotation, even one revoked from a time")
+
+		// GIVEN a held version 1 with admins foo and bar and a threshold of two
+		// AND version 1 revoking bar's key, one case each:
+		//   outright,
+		//   from a time baz, after which version 2 is offered
+		// AND version 2 signed by foo and bar
+
+		// WHEN version 2 is offered
+
+		// THEN it is refused, naming bar's revocation
 	})
 
 	t.Run("a holder that missed versions walks the chain one version at a time", func(t *testing.T) {
