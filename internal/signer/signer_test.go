@@ -225,6 +225,19 @@ func TestSigning(t *testing.T) {
 		require.ErrorContains(t, err, `"approval@writ.thec1oud.uk"`)
 	})
 
+	t.Run("nothing is signed or verified for no purpose", func(t *testing.T) {
+		t.Skip("drafted: refuses the zero purpose")
+
+		// GIVEN a key foo
+		// AND the message bar
+		// AND the zero purpose, which names no purpose
+
+		// WHEN bar is signed with foo for it
+		// AND a signature by foo over bar is verified for it
+
+		// THEN both are refused
+	})
+
 	t.Run("a signature over another message does not verify", func(t *testing.T) {
 		// GIVEN a key foo
 		foo := ed25519Key(t)
@@ -288,6 +301,17 @@ func TestSigning(t *testing.T) {
 				require.ErrorContains(t, verifyErr, testCase.kind)
 			})
 		}
+	})
+
+	t.Run("a signature whose algorithm is not its key's own is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a signature made as another algorithm than its key's")
+
+		// GIVEN a sk-ecdsa-sha2-nistp256 key foo
+		// AND a signature by foo made as webauthn-sk-ecdsa-sha2-nistp256@openssh.com
+
+		// WHEN it is verified against foo
+
+		// THEN it is refused, naming the algorithm
 	})
 
 	t.Run("an RSA signature made with SHA-1 is refused", func(t *testing.T) {

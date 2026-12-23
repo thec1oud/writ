@@ -383,6 +383,33 @@ func TestAuthoring(t *testing.T) {
 	})
 }
 
+func TestReadingPredicates(t *testing.T) {
+	t.Run("a Statement without a predicate is read as one with an empty predicate", func(t *testing.T) {
+		t.Skip("drafted: reads an unset predicate as an empty one, as in-toto v1 says")
+
+		// GIVEN a plan foo
+		// AND its authorship by bar, signed as a Statement with no predicate member
+		// AND an approval of foo by bar, signed as a Statement with no predicate member
+
+		// WHEN both are verified against bar's key
+
+		// THEN the authorship is accepted, as an empty predicate would be
+		// AND the approval is refused for its missing reason
+	})
+
+	t.Run("a predicate that is null or not an object is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a predicate that is not an object")
+
+		// GIVEN a plan foo
+		// AND its authorship by bar, signed with the predicate, one case each:
+		//   null, an array, a string
+
+		// WHEN each is verified against bar's key
+
+		// THEN it is refused
+	})
+}
+
 func TestVerifyingEnvelopes(t *testing.T) {
 	t.Run("an envelope altered after signing is refused", func(t *testing.T) {
 		// GIVEN an approval foo, signed by bar
@@ -611,7 +638,7 @@ func TestVerifyingEnvelopes(t *testing.T) {
 		data := planBytes(t)
 		subject := subjectOf(hashOf(data))
 		predicate := `{"environment":"bar","reason":"baz"}`
-		// GIVEN an approval foo, signed with the member reason written twice, one case each
+		// GIVEN an approval foo, signed with a member written twice, one case each
 		for name, text := range map[string]string{
 			"in the envelope": signedText(t, approver, signer.Approval, attest.PayloadType, approvalPayload(subject, predicate), `,"payloadType":"application/vnd.in-toto+json"`, base64.StdEncoding),
 			"in the Statement": signedText(t, approver, signer.Approval, attest.PayloadType,
