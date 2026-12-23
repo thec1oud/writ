@@ -385,28 +385,45 @@ func TestAuthoring(t *testing.T) {
 
 func TestReadingPredicates(t *testing.T) {
 	t.Run("a Statement without a predicate is read as one with an empty predicate", func(t *testing.T) {
-		t.Skip("drafted: reads an unset predicate as an empty one, as in-toto v1 says")
-
 		// GIVEN a plan foo
+		foo := planBytes(t)
+		bar := newKey(t)
+		statement := func(predicateType string) []byte {
+			return []byte(`{"_type":"https://in-toto.io/Statement/v1","subject":[` + subjectOf(hashOf(foo)) + `],"predicateType":"` + predicateType + `"}`)
+		}
 		// AND its authorship by bar, signed as a Statement with no predicate member
+		authorship := signed(t, bar, signer.Authorship, attest.PayloadType, statement(attest.AuthorshipType), "")
 		// AND an approval of foo by bar, signed as a Statement with no predicate member
+		approval := signed(t, bar, signer.Approval, attest.PayloadType, statement(attest.ApprovalType), "")
 
 		// WHEN both are verified against bar's key
+		_, authorshipErr := attest.VerifyAuthorship(authorship, load(t, foo), publicKeys(bar))
+		_, approvalErr := attest.VerifyApproval(approval, load(t, foo), publicKeys(bar))
 
 		// THEN the authorship is accepted, as an empty predicate would be
+		require.NoError(t, authorshipErr)
 		// AND the approval is refused for its missing reason
+		require.Error(t, approvalErr)
+		require.NotContains(t, approvalErr.Error(), "not an object")
 	})
 
 	t.Run("a predicate that is null or not an object is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a predicate that is not an object")
-
 		// GIVEN a plan foo
-		// AND its authorship by bar, signed with the predicate, one case each:
-		//   null, an array, a string
+		foo := planBytes(t)
+		bar := newKey(t)
+		// AND its authorship by bar, signed with the predicate, one case each
+		for name, predicate := range map[string]string{"null": "null", "an array": "[]", "a string": `"qux"`} {
+			t.Run(name, func(t *testing.T) {
+				payload := []byte(`{"_type":"https://in-toto.io/Statement/v1","subject":[` + subjectOf(hashOf(foo)) +
+					`],"predicateType":"` + attest.AuthorshipType + `","predicate":` + predicate + `}`)
 
-		// WHEN each is verified against bar's key
+				// WHEN each is verified against bar's key
+				_, err := attest.VerifyAuthorship(signed(t, bar, signer.Authorship, attest.PayloadType, payload, ""), load(t, foo), publicKeys(bar))
 
-		// THEN it is refused
+				// THEN it is refused
+				require.ErrorContains(t, err, "not an object")
+			})
+		}
 	})
 }
 

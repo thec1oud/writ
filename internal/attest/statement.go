@@ -86,6 +86,11 @@ func decodeStatement(payload []byte, predicateType string, predicate any) (strin
 	if read.PredicateType != predicateType {
 		return "", fmt.Errorf("the predicate type is %q, not %q", read.PredicateType, predicateType)
 	}
+	if len(read.Predicate) == 0 {
+		// in-toto v1: an unset predicate "is treated the same as
+		// set-but-empty".
+		read.Predicate = jsontext.Value("{}")
+	}
 	if !rawObject(read.Predicate) {
 		return "", errors.New("the predicate is not an object")
 	}

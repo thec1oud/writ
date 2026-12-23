@@ -58,9 +58,9 @@ func PAE(payloadType string, payload []byte) []byte {
 }
 
 // Parse reads an envelope. Members DSSE does not define are ignored, as DSSE
-// requires; a member named twice, a payload type, payload or signature that
-// is missing, and base64 in any form but standard or URL-safe, padded, are
-// refused.
+// requires; a member named twice, a missing payload type or payload, an empty
+// signature, and base64 in any form but standard or URL-safe, padded, are
+// refused. How many signatures an envelope must hold is for its verifier.
 func Parse(data []byte) (Envelope, error) {
 	var read envelopeJSON
 	if err := json.Unmarshal(data, &read); err != nil {
