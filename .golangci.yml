@@ -2,9 +2,9 @@
 # `make lint`.
 #
 # Beyond the standard linters, two checks turn written decisions into failures:
-#   forbidigo  one logging path, the one that redacts secrets (ADR 0012)
+#   forbidigo  one logging path, the one that redacts secrets (ADR 0049)
 #   depguard   test-only packages stay in tests (ADR 0011), and the `log`
-#              package stays out of everything but a binary's main (ADR 0012)
+#              package stays out of everything but a binary's main (ADR 0049)
 version: "2"
 
 linters:
@@ -17,13 +17,13 @@ linters:
     forbidigo:
       # A `forbid` list replaces golangci-lint's defaults rather than adding to
       # them, so the builtins it bans by default are restated here. Without them
-      # `println(secret)` would lint clean, which is the leak ADR 0012 exists to
+      # `println(secret)` would lint clean, which is the leak ADR 0049 exists to
       # stop.
       forbid:
         - pattern: ^fmt\.Print.*$
-          msg: "log with log/slog, through the redacting types; fmt.Print* bypasses them (ADR 0012)"
+          msg: "log with log/slog, through the redacting types; fmt.Print* bypasses them (ADR 0049)"
         - pattern: ^print(ln)?$
-          msg: "the builtin print/println writes to standard error unredacted (ADR 0012)"
+          msg: "the builtin print/println writes to standard error unredacted (ADR 0049)"
 
     depguard:
       rules:
@@ -37,7 +37,7 @@ linters:
             - "!**/cmd/**"
           deny:
             - pkg: "log$"
-              desc: "use log/slog (ADR 0012)"
+              desc: "use log/slog (ADR 0049)"
 
         # Assertions are for tests only, so they never reach a binary.
         test-only:

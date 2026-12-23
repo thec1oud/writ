@@ -20,5 +20,5 @@ latest release.
 
 The properties writ is designed to hold, and the ones a report would show it
 breaking, are the invariants in [docs/architecture.md](docs/architecture.md),
-and above all [ADR 0012](docs/adr/0012-secrets-never-leave-their-type.md):
+and above all [ADR 0049](docs/adr/0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md):
 secrets never reach a log, an argument, an error, a trace or a fixture.

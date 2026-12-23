@@ -1,7 +1,8 @@
 # Architecture
 
-**Status: designed, not built.** Each part below names the decision record in
-[adr/](adr/) that settles it. Where this page and an accepted ADR disagree, the
+**Status: designed, and being built.** The spec, the plan format, the planner
+and plan rendering exist; nothing deploys yet. Each part below names the
+decision record in [adr/](adr/) that settles it. Where this page and an accepted ADR disagree, the
 ADR is right.
 
 ## What writ is for
@@ -76,8 +77,8 @@ does not trust the machine that sent it work.
    Checked by the controller and **by the host** before every step.
 2. **The host acts only on requests signed by a principal the trust root
    allows to make them.** The SSH key is transport, never authority.
-3. **Only artifacts named by digest, verified by a verifier the trust root
-   binds to their builder, are installed.** Checked by the host.
+3. **Only artifacts named by digest, carrying what the trust root requires of
+   that artifact in that environment, are installed.** Checked by the host.
 4. **No step depends on a live connection** to finish or to report how it
    finished. Provided by systemd and the host's own result records.
 5. **Every input is explicit.** Nothing is read from ambient environment
@@ -145,8 +146,9 @@ request it:
    ([ADR 0037](adr/0037-every-request-to-a-host-is-signed-by-its-actor.md));
 2. verifies the plan's authorship and approvals against its trust root, its
    expiry and lifetime, each step's precondition just before the step runs,
-   the artifact against the verifier its builder is bound to, and the lease
-   epoch against the highest it has seen for the environment;
+   the artifact against the rule the trust root sets for it in the
+   environment, and the lease epoch against the highest it has seen for the
+   environment;
 3. refuses everything but a thaw or an inspection while the environment is
    frozen, and everything but a new trust root once its trust root has
    expired;
@@ -540,7 +542,7 @@ would be attacked. The design answers in layers:
 | A compromised deploying machine, CI job, plugin or AI agent | It holds no production secrets (ADR 0030); the host acts only on signed requests and approved plans (ADRs 0037, 0046) |
 | A stolen deploy key or store credential | Transport and storage only; neither authorises anything on a host |
 | A stolen signing key used with a backdated time | Signature times come from an observer, never the signer (ADR 0040) |
-| A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest; in production, Sigstore-signed provenance from a builder bound to repository, workflow, ref and hosted runner, with an observer timestamp; revocation (ADR 0051) |
+| A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest; in production, Sigstore-signed provenance from a build bound to repository, workflow, ref and hosted runner, with an observer timestamp; revocation (ADR 0051) |
 | The hosted build is down when a fix is urgent | A release already built, or a declared, signed, short-lived break-glass, reported until it is replaced (ADR 0051) |
 | A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0050) |
 | An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADRs 0046, 0059) |

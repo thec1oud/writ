@@ -4,8 +4,9 @@ Deployment done right: a plan is computed, reviewed and approved, and exactly
 that plan is carried out, with the approval verified on every host and every
 step checked, journaled and attributed.
 
-**Status:** the repository's foundations and design. No part of writ itself is
-built yet; the design is in [docs/architecture.md](docs/architecture.md).
+**Status:** designed, and being built. The spec, the plan format, the planner
+and plan rendering exist; nothing deploys yet. The design is in
+[docs/architecture.md](docs/architecture.md).
 
 - **[docs/architecture.md](docs/architecture.md)**: what writ does and how it is
   put together.
