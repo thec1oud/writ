@@ -171,9 +171,11 @@ func TestApproving(t *testing.T) {
 		hash := hashOf(foo)
 		// AND the approver bar
 		bar := newKey(t)
+		// AND the reason baz
+		baz := "baz"
 
-		// WHEN foo is approved by bar
-		envelope, err := attest.Approve(context.Background(), foo, bar, attest.Terms{Reason: "baz"})
+		// WHEN foo is approved by bar for baz
+		envelope, err := attest.Approve(context.Background(), foo, bar, attest.Terms{Reason: baz})
 		require.NoError(t, err)
 
 		// THEN the approval is an in-toto Statement v1 whose one subject is that hash
@@ -211,10 +213,12 @@ func TestApproving(t *testing.T) {
 		foo := planBytes(t)
 		// AND the run bar
 		bar := "bar"
+		// AND the reason baz
+		baz := "baz"
 		approver := newKey(t)
 
 		// WHEN foo is approved for bar
-		envelope := approve(t, foo, approver, attest.Terms{Reason: "baz", Run: bar})
+		envelope := approve(t, foo, approver, attest.Terms{Reason: baz, Run: bar})
 
 		// THEN the predicate names bar
 		_, predicate := statementOf(t, envelope)
@@ -223,7 +227,7 @@ func TestApproving(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, bar, approval.Run)
 		// AND an approval of foo made without a run names none
-		_, predicate = statementOf(t, approve(t, foo, approver, attest.Terms{Reason: "baz"}))
+		_, predicate = statementOf(t, approve(t, foo, approver, attest.Terms{Reason: baz}))
 		require.NotContains(t, predicate, "run")
 	})
 
@@ -232,10 +236,12 @@ func TestApproving(t *testing.T) {
 		foo := planBytes(t)
 		// AND the gate step bar
 		bar := "bar"
+		// AND the reason baz
+		baz := "baz"
 		approver := newKey(t)
 
 		// WHEN foo is approved for bar
-		envelope := approve(t, foo, approver, attest.Terms{Reason: "baz", Gate: bar})
+		envelope := approve(t, foo, approver, attest.Terms{Reason: baz, Gate: bar})
 
 		// THEN the predicate names bar
 		_, predicate := statementOf(t, envelope)
@@ -268,11 +274,13 @@ func TestApproving(t *testing.T) {
 		foo := planBytes(t)
 		// AND the text "Bar Baz", which is not a name
 		bar := "Bar Baz"
+		// AND the reason qux
+		qux := "qux"
 
 		// WHEN foo is approved, one case each
 		for name, terms := range map[string]attest.Terms{
-			"for the run":  {Reason: "qux", Run: bar},
-			"for the gate": {Reason: "qux", Gate: bar},
+			"for the run":  {Reason: qux, Run: bar},
+			"for the gate": {Reason: qux, Gate: bar},
 		} {
 			t.Run(name, func(t *testing.T) {
 				approver := &counting{Signer: newKey(t)}
@@ -289,10 +297,12 @@ func TestApproving(t *testing.T) {
 	t.Run("bytes that are not a plan cannot be approved", func(t *testing.T) {
 		// GIVEN the bytes foo, which do not load as a plan
 		foo := []byte(`{"writ_plan":1}`)
+		// AND the reason bar
+		bar := "bar"
 		approver := &counting{Signer: newKey(t)}
 
-		// WHEN foo is approved
-		_, err := attest.Approve(context.Background(), foo, approver, attest.Terms{Reason: "bar"})
+		// WHEN foo is approved for bar
+		_, err := attest.Approve(context.Background(), foo, approver, attest.Terms{Reason: bar})
 
 		// THEN it is refused
 		require.ErrorContains(t, err, "not a plan")

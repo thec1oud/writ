@@ -228,11 +228,13 @@ func TestSigning(t *testing.T) {
 	t.Run("a signature over another message does not verify", func(t *testing.T) {
 		// GIVEN a key foo
 		foo := ed25519Key(t)
-		// AND the message bar signed by foo
-		signature := sign(t, foo, signer.Approval, []byte("bar"))
+		// AND the messages bar and baz
+		bar, baz := []byte("bar"), []byte("baz")
+		// AND bar signed by foo
+		signature := sign(t, foo, signer.Approval, bar)
 
-		// WHEN the signature is verified for the message baz
-		_, err := signer.Verify(signer.Approval, []byte("baz"), signature, keys(foo))
+		// WHEN the signature is verified for baz
+		_, err := signer.Verify(signer.Approval, baz, signature, keys(foo))
 
 		// THEN it is refused
 		require.ErrorContains(t, err, "does not verify")
@@ -328,9 +330,11 @@ func TestSigning(t *testing.T) {
 	t.Run("a signature that does not verify is never returned", func(t *testing.T) {
 		// GIVEN a sk-ssh-ed25519 key foo that signs without user presence
 		foo := newSecurityKey(t, ssh.KeyAlgoSKED25519, 0)
+		// AND the message bar
+		bar := []byte("bar")
 
-		// WHEN the message bar is signed with foo
-		signature, err := newSigner(t, foo).Sign(context.Background(), signer.Approval, []byte("bar"))
+		// WHEN bar is signed with foo
+		signature, err := newSigner(t, foo).Sign(context.Background(), signer.Approval, bar)
 
 		// THEN signing is refused
 		require.ErrorContains(t, err, "does not verify")
@@ -455,9 +459,10 @@ func TestSigningThroughAnAgent(t *testing.T) {
 		barPublic, err := ssh.NewPublicKey(&bar.PublicKey)
 		require.NoError(t, err)
 		conn := serve(t, keyring(t, foo, bar))
-
-		// WHEN the message baz is signed through the agent with bar's fingerprint
+		// AND the message baz
 		baz := []byte("baz")
+
+		// WHEN baz is signed through the agent with bar's fingerprint
 		through, err := signer.FromAgent(conn, signer.Fingerprint(barPublic))
 		require.NoError(t, err)
 		signature, err := through.Sign(context.Background(), signer.Approval, baz)
@@ -495,16 +500,18 @@ func TestSigningThroughAnAgent(t *testing.T) {
 		conn := serve(t, silentAgent{Agent: keyring(t, private), release: release})
 		through, err := signer.FromAgent(conn, signer.Fingerprint(publicOf(t, private)))
 		require.NoError(t, err)
+		// AND the message bar
+		bar := []byte("bar")
 
-		// WHEN signing through foo is cancelled
+		// WHEN signing bar through foo is cancelled
 		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 		defer cancel()
-		_, err = through.Sign(ctx, signer.Approval, []byte("bar"))
+		_, err = through.Sign(ctx, signer.Approval, bar)
 
 		// THEN signing returns the cancellation
 		require.ErrorIs(t, err, context.DeadlineExceeded)
 		// AND the signer refuses to sign again
-		_, err = through.Sign(context.Background(), signer.Approval, []byte("bar"))
+		_, err = through.Sign(context.Background(), signer.Approval, bar)
 		require.ErrorContains(t, err, "cannot sign again")
 	})
 }
