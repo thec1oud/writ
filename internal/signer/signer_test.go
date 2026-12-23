@@ -52,6 +52,17 @@ func TestSigning(t *testing.T) {
 		// THEN it is refused
 	})
 
+	t.Run("a signature hashed with anything but sha512 is refused", func(t *testing.T) {
+		t.Skip("drafted: accepts only sha512, the hash writ makes")
+
+		// GIVEN a key foo
+		// AND a signature by foo over the message bar, hashed with sha256
+
+		// WHEN it is verified against foo
+
+		// THEN it is refused, naming the hash
+	})
+
 	t.Run("a key of a kind writ does not accept cannot sign or be verified", func(t *testing.T) {
 		t.Skip("drafted: refuses keys of kinds OpenSSH 9.6 does not accept by default")
 
