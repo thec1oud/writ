@@ -402,6 +402,66 @@ func TestValidating(t *testing.T) {
 		// THEN it is refused, naming artifacts.foo.with and bar
 		requireRefused(t, err, "artifacts.foo.with", "the plugin bar describes no fields")
 	})
+
+	t.Run("a plugin's with holds its fields as an object, never one input reference standing for them all", func(t *testing.T) {
+		// GIVEN plugins foo and qux whose fragments accept anything under with,
+		// and a declared input bar
+		fragments := map[string][]byte{"foo": []byte(`{}`), "qux": []byte(`{}`)}
+		reference := map[string]any{"input": "bar"}
+		// AND, one case each, the artifact foo built by foo or the secret qux
+		// kept in qux, with something other than an object of fields under with
+		for name, testCase := range map[string]struct {
+			field  string
+			with   any
+			path   string
+			reason string
+		}{
+			"an artifact's list":                {"artifact", []any{1}, "artifacts.foo.with", ""},
+			"an artifact's string":              {"artifact", "baz", "artifacts.foo.with", ""},
+			"an artifact's null":                {"artifact", nil, "artifacts.foo.with", ""},
+			"an artifact's input reference":     {"artifact", reference, "artifacts.foo.with", "an input reference stands for one field"},
+			"a secret source's list":            {"secret", []any{1}, "environments.grault.secrets.qux.with", ""},
+			"a secret source's number":          {"secret", 7, "environments.grault.secrets.qux.with", ""},
+			"a secret source's null":            {"secret", nil, "environments.grault.secrets.qux.with", ""},
+			"a secret source's input reference": {"secret", reference, "environments.grault.secrets.qux.with", "an input reference stands for one field"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				document := valid()
+				document["inputs"] = map[string]any{"bar": map[string]any{"type": "string", "default": "baz"}}
+				switch testCase.field {
+				case "artifact":
+					at(document, "artifacts.foo")["builder"] = "foo"
+					at(document, "artifacts.foo")["with"] = testCase.with
+				default:
+					document["secrets"] = map[string]any{"qux": map[string]any{"store": "qux"}}
+					at(document, "environments.grault")["secrets"] = map[string]any{"qux": map[string]any{"with": testCase.with}}
+				}
+
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, document), spec.Options{Fragments: fragments})
+
+				// THEN it is refused at that with
+				requireRefused(t, err, testCase.path, testCase.reason)
+			})
+		}
+	})
+
+	t.Run("an input reference stands for a plugin's field wherever it is under with", func(t *testing.T) {
+		// GIVEN a plugin foo whose fragment accepts anything under with, and a declared input bar
+		fragments := map[string][]byte{"foo": []byte(`{}`)}
+		document := valid()
+		document["inputs"] = map[string]any{"bar": map[string]any{"type": "string", "default": "baz"}}
+
+		// AND the artifact foo built by foo, with references to bar as a field and inside one
+		at(document, "artifacts.foo")["builder"] = "foo"
+		at(document, "artifacts.foo")["with"] = map[string]any{"qux": map[string]any{"input": "bar"}, "quux": []any{map[string]any{"input": "bar"}}}
+
+		// WHEN the spec is decoded
+		_, err := decode(t, text(t, document), spec.Options{Fragments: fragments})
+
+		// THEN it is accepted
+		require.NoError(t, err)
+	})
 }
 
 func TestSchema(t *testing.T) {

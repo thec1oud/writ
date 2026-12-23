@@ -42,8 +42,9 @@ type Input struct {
 type Artifact struct {
 	// Builder is the plugin used when a plan gives no source of its own.
 	Builder string `json:"builder,omitzero"`
-	// With holds the builder's own fields, which its schema fragment describes.
-	With jsontext.Value `json:"with,omitzero"`
+	// With holds the builder's own fields, as an object, which its schema
+	// fragment describes.
+	With jsontext.Value `json:"with,omitzero" jsonschema:"type=object"`
 }
 
 // Secret is a secret named once; where it comes from is given per environment.
@@ -54,8 +55,9 @@ type Secret struct {
 
 // SecretSource is where a secret comes from in one environment.
 type SecretSource struct {
-	// With holds the store's own reference fields, which its schema fragment describes.
-	With jsontext.Value `json:"with"`
+	// With holds the store's own reference fields, as an object, which its
+	// schema fragment describes.
+	With jsontext.Value `json:"with" jsonschema:"type=object"`
 }
 
 // SecretUse is how one service or step receives a secret. At most one form

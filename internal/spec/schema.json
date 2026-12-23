@@ -10,7 +10,8 @@
           "description": "Builder is the plugin used when a plan gives no source of its own."
         },
         "with": {
-          "description": "With holds the builder's own fields, which its schema fragment describes."
+          "type": "object",
+          "description": "With holds the builder's own fields, as an object, which its schema\nfragment describes."
         }
       },
       "additionalProperties": false,
@@ -200,7 +201,8 @@
     "SecretSource": {
       "properties": {
         "with": {
-          "description": "With holds the store's own reference fields, which its schema fragment describes."
+          "type": "object",
+          "description": "With holds the store's own reference fields, as an object, which its\nschema fragment describes."
         }
       },
       "additionalProperties": false,

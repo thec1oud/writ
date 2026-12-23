@@ -404,13 +404,19 @@ func (c *checker) argument(at string, argument Argument) {
 }
 
 // references checks every input reference in a plugin's fields: an object
-// whose only member is input, naming an input the spec declares (ADR 0060).
+// whose only member is input, naming an input the spec declares. A reference
+// stands for one field, or a value inside one (ADR 0060), so with itself,
+// which holds the fields, is never one.
 func (c *checker) references(at string, fields jsontext.Value) {
 	if len(fields) == 0 {
 		return
 	}
-	var tree any
-	if err := json.Unmarshal(fields, &tree); err != nil {
+	var members map[string]any
+	if err := json.Unmarshal(fields, &members); err != nil {
+		return
+	}
+	if _, isReference := members["input"].(string); isReference && len(members) == 1 {
+		c.add(at, "holds the plugin's fields; an input reference stands for one field, never for them all")
 		return
 	}
 	var walk func(string, any)
@@ -432,7 +438,9 @@ func (c *checker) references(at string, fields jsontext.Value) {
 			}
 		}
 	}
-	walk(at, tree)
+	for _, key := range keys(members) {
+		walk(joinPath(at, key), members[key])
+	}
 }
 
 // healthProfile checks the profile of a service's health check: a command
