@@ -1108,38 +1108,79 @@ func TestChecks(t *testing.T) {
 	})
 
 	t.Run("a service activated by reload receives secrets only as files", func(t *testing.T) {
-		t.Skip("drafted: refuses a credential or env secret for a service activated by reload")
-
 		// GIVEN the service bar, activated by reload, receiving the secret foo, one case each:
 		//   as a credential, said or by default,
 		//   as the environment variable FOO,
 		//   as the file foo
+		for name, testCase := range map[string]struct {
+			use      map[string]any
+			accepted bool
+		}{
+			"a credential said":        {map[string]any{"credential": "foo"}, false},
+			"a credential by default":  {map[string]any{}, false},
+			"the environment variable": {map[string]any{"env": "FOO"}, false},
+			"the file":                 {map[string]any{"file": "foo"}, true},
+		} {
+			t.Run(name, func(t *testing.T) {
+				document := valid()
+				document["secrets"] = map[string]any{"foo": map[string]any{"store": "baz"}}
+				service := at(document, "services.bar")
+				service["activate"] = "reload"
+				service["secrets"] = map[string]any{"foo": testCase.use}
 
-		// WHEN the spec is decoded
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, document), spec.Options{})
 
-		// THEN the first two are refused, naming bar and foo, since a reload starts no process
-		// AND the file is accepted
+				// THEN the first two are refused, naming bar and foo, since a reload starts no process
+				// AND the file is accepted
+				if testCase.accepted {
+					require.NoError(t, err)
+					return
+				}
+				requireRefused(t, err, "services.bar.secrets.foo", "only as files")
+			})
+		}
 	})
 
 	t.Run("a service activated by none names no units and receives no secrets", func(t *testing.T) {
-		t.Skip("drafted: refuses units or secrets for a service activated by none")
-
 		// GIVEN the service bar, activated by none, one case each:
 		//   naming the unit bar.service,
 		//   receiving the secret foo
+		for name, testCase := range map[string]struct {
+			change func(document, service map[string]any)
+			path   string
+		}{
+			"a unit": {func(_, _ map[string]any) {}, "services.bar.units"},
+			"a secret": {func(document, service map[string]any) {
+				delete(service, "units")
+				document["secrets"] = map[string]any{"foo": map[string]any{"store": "baz"}}
+				service["secrets"] = map[string]any{"foo": map[string]any{"file": "foo"}}
+			}, "services.bar.secrets.foo"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				document := valid()
+				service := at(document, "services.bar")
+				service["activate"] = "none"
+				testCase.change(document, service)
 
-		// WHEN the spec is decoded
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, document), spec.Options{})
 
-		// THEN it is refused, naming bar's units or bar's secret foo
+				// THEN it is refused, naming bar's units or bar's secret foo
+				requireRefused(t, err, testCase.path, "activated by none")
+			})
+		}
 	})
 
 	t.Run("a unit named twice is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a service that names one unit twice")
-
 		// GIVEN the service bar naming the unit bar.service twice
+		document := valid()
+		at(document, "services.bar")["units"] = []any{"bar.service", "bar.service"}
 
 		// WHEN the spec is decoded
+		_, err := decode(t, text(t, document), spec.Options{})
 
 		// THEN it is refused, naming bar's second unit
+		requireRefused(t, err, "services.bar.units[1]", "already named")
 	})
 }

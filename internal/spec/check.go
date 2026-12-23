@@ -178,15 +178,26 @@ func (c *checker) services() {
 		at := joinPath("services", name)
 		c.artifact(joinPath(at, "artifact"), service.Artifact)
 		c.roles(joinPath(at, "roles"), service.Roles)
-		if service.ActivateOrDefault() != "none" && len(service.Units) == 0 {
-			c.add(joinPath(at, "units"), "missing; a service activated by "+service.ActivateOrDefault()+" names the units to "+service.ActivateOrDefault())
+		activation := service.ActivateOrDefault()
+		switch {
+		case activation != "none" && len(service.Units) == 0:
+			c.add(joinPath(at, "units"), "missing; a service activated by "+activation+" names the units to "+activation)
+		case activation == "none" && len(service.Units) > 0:
+			c.add(joinPath(at, "units"), "a service activated by none runs no process, so names no units")
 		}
+		named := map[string]bool{}
 		for index, unit := range service.Units {
+			unitAt := fmt.Sprintf("%s[%d]", joinPath(at, "units"), index)
 			if !names.ServiceUnit(unit) {
-				c.add(fmt.Sprintf("%s[%d]", joinPath(at, "units"), index), "a systemd service unit's name, ending in .service")
+				c.add(unitAt, "a systemd service unit's name, ending in .service")
 			}
+			if named[unit] {
+				c.add(unitAt, "names a unit already named")
+			}
+			named[unit] = true
 		}
 		c.secretUses(joinPath(at, "secrets"), service.Secrets, nil)
+		c.deliverable(joinPath(at, "secrets"), activation, service.Secrets)
 		c.check(joinPath(at, "health"), service.Health, true)
 		c.healthProfile(joinPath(at, "health"), service.Health)
 		c.edges(at, service.Before, service.After)
@@ -303,6 +314,22 @@ func (c *checker) artifact(at, name string) {
 func (c *checker) roles(at string, roles []string) {
 	for index, role := range roles {
 		c.name(fmt.Sprintf("%s[%d]", at, index), role)
+	}
+}
+
+// deliverable refuses a secret a service's activation cannot deliver
+// (ADR 0060): a service activated by none runs no process to receive one,
+// and one activated by reload keeps the credentials and environment it was
+// started with, since systemd copies credentials and reads environment files
+// when it starts a process, so it receives secrets only as files.
+func (c *checker) deliverable(at, activation string, uses map[string]SecretUse) {
+	for _, secret := range keys(uses) {
+		switch {
+		case activation == "none":
+			c.add(joinPath(at, secret), "a service activated by none runs no process to receive a secret")
+		case activation == "reload" && uses[secret].FormFor(secret).Kind != File:
+			c.add(joinPath(at, secret), "a service activated by reload receives secrets only as files, since a reload starts no process to give a credential or an environment variable to")
+		}
 	}
 }
 
