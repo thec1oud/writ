@@ -186,8 +186,10 @@ and no plan is stored or approved.
   resolved, the targets' reports, the trust root's limits for the environment,
   and the time. Given the same, it makes the same bytes, whatever order the
   reports came in.
-- It refuses a resolution the plan does not use, and asks for the ones it
-  needs, so nothing is resolved silently and nothing given is ignored.
+- It refuses a resolution that nothing in the environment uses, and asks
+  for every one that something does, so nothing is resolved silently and
+  nothing given is ignored. A step's artifact is resolved for every plan,
+  whether or not the step runs (ADR 0060).
 - **A reader loads a plan in this order:**
   1. at most 8 MiB;
   2. canonical bytes, with no duplicate members;

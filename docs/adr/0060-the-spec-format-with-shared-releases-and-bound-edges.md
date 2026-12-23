@@ -63,9 +63,9 @@ Precedents it follows:
    - to a node that runs on no target the edge's owner runs on;
    - to a node the plan does not contain.
 
-   And an edge to a whole service bound before its first built-in step,
-   receive, which every service of that release shares, so two services of
-   one build could not be ordered as wholes.
+   And ADR 0055 bound an edge to a whole service before its first built-in
+   step, its receive, which every service of the release shares, so two
+   services of one build could not be ordered as wholes.
 4. **When a target-scoped step runs was not said.** Run in every plan on every
    target, it would make every plan non-empty and give a target already
    running the release steps to run.
@@ -200,8 +200,9 @@ each one it was asked for:
 - a step runs as above whatever changed, on its runner or on every target of
   its roles, with its release received and installed;
 - a service is activated and checked on each of its targets, with no receive,
-  install or switch where its release is unchanged: a rolling restart, or a
-  reload for a service activated by `reload`.
+  install or switch where its release is unchanged: a rolling restart, a
+  reload for a service activated by `reload`, or its health check alone for
+  one activated by `none`.
 
 A restart changes no release, so the steps tied to the service run only if
 they are asked for too. A step's artifact is resolved for every plan and used
@@ -288,8 +289,8 @@ the spec's own directory.
 - Two services of one build can be ordered as wholes.
 - A service activated by `reload` reads its secrets from files; one that
   receives a credential or an environment variable is activated by
-  `restart`. Hosts that
-  report `RefreshOnReload=credentials` can lift that in a later format.
+  `restart`. Hosts that report `RefreshOnReload=credentials` can lift that in
+  a later format.
 - A failed rotation leaves the target failed rather than guessing at the
   previous secret; the run halts as `max_failures` says.
 

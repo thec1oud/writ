@@ -351,7 +351,10 @@ enforced.
 plan carries the hash of its rollback plan, so one approval covers both, and a
 rollback in an incident runs a plan that was already approved. On each target,
 if the check after a switch fails, writ switches back and activates again
-automatically, and journals it. A rollback plan's preconditions include that
+automatically, and journals it. A check that fails after an activation with no
+switch fails the target, and nothing is restored, since the secrets it
+replaced may already be revoked
+([ADR 0060](adr/0060-the-spec-format-with-shared-releases-and-bound-edges.md)). A rollback plan's preconditions include that
 its forward release is still the one running, so it cannot later be replayed as
 a downgrade. Every `exec` step declares `undo: none` or an undo command with
 its own check, which becomes an `exec` step of the rollback plan; for most it

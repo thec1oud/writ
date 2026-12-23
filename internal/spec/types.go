@@ -76,12 +76,14 @@ type Service struct {
 	Artifact string `json:"artifact"`
 	// Roles are the roles of the targets the service runs on.
 	Roles []string `json:"roles" jsonschema:"minItems=1"`
-	// Units are the systemd service units an administrator installed for it;
-	// at least one unless it is activated by none.
+	// Units are the systemd service units an administrator installed for it,
+	// each named once: at least one, or none for a service activated by none.
 	Units []string `json:"units,omitzero"`
 	// Activate is how the service is brought onto a new release.
 	Activate string `json:"activate,omitzero" jsonschema:"enum=restart,enum=reload,enum=none"`
-	// Secrets are the secrets it receives, each in the form named.
+	// Secrets are the secrets it receives, each in the form named: only as
+	// files for a service activated by reload, and none for one activated by
+	// none.
 	Secrets map[string]SecretUse `json:"secrets,omitzero"`
 	// Health decides whether the service is healthy after activation.
 	Health Check `json:"health"`
