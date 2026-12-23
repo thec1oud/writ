@@ -207,12 +207,12 @@ which may name one built-in step of a service, such as `shop:install`, so a
 migration can run between install and switch. An edge between two nodes that
 run per target binds on each target, and is refused where a target of the
 node declaring it does not run the other; an edge to or from a release step is
-a barrier. A whole service is ordered by its switch and its check, since its
-receive and install are shared by every service of its release. **Inputs**
-are typed and enter only as whole structured items, never templated into a
-command. Every command, a health check's included, names the access profile it
-runs under. The build to deploy is chosen per plan. Nothing that
-decides trust is in a spec
+a barrier. A whole service is ordered by its switch, or its activation where
+it has no switch, and its check, since its receive and install are shared by
+every service of its release. **Inputs** are typed and enter only as whole
+structured items, never templated into a command. Every command, a health
+check's included, names the access profile it runs under. The build to deploy
+is chosen per plan. Nothing that decides trust is in a spec
 ([ADR 0060](adr/0060-the-spec-format-with-shared-releases-and-bound-edges.md)).
 
 ### Plans

@@ -62,6 +62,10 @@ Precedents it follows:
    - from a service;
    - to a node that runs on no target the edge's owner runs on;
    - to a node the plan does not contain.
+
+   And an edge to a whole service bound before its first built-in step,
+   receive, which every service of that release shares, so two services of
+   one build could not be ordered as wholes.
 4. **When a target-scoped step runs was not said.** Run in every plan on every
    target, it would make every plan non-empty and give a target already
    running the release steps to run.
