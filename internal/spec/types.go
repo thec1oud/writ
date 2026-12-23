@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Version is the only spec format version this writ reads (ADR 0055).
+// Version is the only spec format version this writ reads (ADR 0060).
 const Version = 1
 
 // Spec is what a person writes: one application, in every environment it is
@@ -155,7 +155,7 @@ type Check struct {
 }
 
 // DefaultInterval is how long a check waits between attempts when its spec
-// gives no interval (ADR 0055).
+// gives no interval (ADR 0060).
 const DefaultInterval = 2 * time.Second
 
 // IntervalOrDefault returns the check's interval, or DefaultInterval.
@@ -195,7 +195,7 @@ type Environment struct {
 
 // Batches is how switch, activation and check roll out over targets. With
 // nothing given, one target at a time, with no pause, halting at the first
-// failure (ADR 0055).
+// failure (ADR 0060).
 type Batches struct {
 	// Sizes are the batch sizes in order; the last repeats. One target at a
 	// time when not given.

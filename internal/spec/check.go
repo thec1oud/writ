@@ -51,7 +51,7 @@ func (c *checker) add(path, reason string) {
 	c.problems = append(c.problems, Problem{Path: displayPath(path), Reason: reason})
 }
 
-// name checks one name against the identifier grammar (ADR 0055). A name
+// name checks one name against the identifier grammar (ADR 0060). A name
 // holding a control, bidirectional or invisible character is reported by
 // that character, escaped (ADR 0033).
 func (c *checker) name(path, name string) {
@@ -143,7 +143,7 @@ func (c *checker) artifacts() {
 }
 
 // with validates a plugin's own fields against its fragment, and only them:
-// a fragment never sees, so can never change, writ's own fields (ADR 0055).
+// a fragment never sees, so can never change, writ's own fields (ADR 0060).
 func (c *checker) with(at, plugin string, fields jsontext.Value) {
 	c.references(at, fields)
 	fragment, known := c.fragments[plugin]
@@ -404,7 +404,7 @@ func (c *checker) argument(at string, argument Argument) {
 }
 
 // references checks every input reference in a plugin's fields: an object
-// whose only member is input, naming an input the spec declares (ADR 0055).
+// whose only member is input, naming an input the spec declares (ADR 0060).
 func (c *checker) references(at string, fields jsontext.Value) {
 	if len(fields) == 0 {
 		return

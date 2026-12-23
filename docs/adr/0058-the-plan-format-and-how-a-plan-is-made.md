@@ -1,6 +1,6 @@
 # ADR 0058 — A plan is one canonical JSON document of a versioned format, made by a pure planner, hashed over its stored bytes, with every step's precondition derived and re-checked just before the step runs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-23
 - **Supersedes:** [ADR 0020](0020-the-plan-hash-covers-intent-and-preconditions.md)

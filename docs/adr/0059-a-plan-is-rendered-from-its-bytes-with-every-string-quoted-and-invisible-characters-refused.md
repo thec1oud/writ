@@ -1,6 +1,6 @@
 # ADR 0059 — A plan is rendered for approval from its own bytes, with every string quoted, invisible and bidirectional characters refused, and only facts the plan names
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-23
 

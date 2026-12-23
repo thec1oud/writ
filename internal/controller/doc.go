@@ -4,5 +4,5 @@
 // precondition just before it runs; counts a step done only when its check
 // passes; switches back on a failed post-switch check; resumes interrupted
 // runs from the journal and the hosts' records; and journals every step
-// before and after it runs (ADRs 0020, 0025 to 0029).
+// before and after it runs (ADRs 0025, 0026, 0028, 0029, 0056 and 0058).
 package controller

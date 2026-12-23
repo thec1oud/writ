@@ -1,6 +1,6 @@
 # ADR 0060 — The spec declares services, steps as a graph, and environments; releases are shared by digest, every command names its profile, and every edge binds or is refused
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-23
 - **Supersedes:** [ADR 0055](0055-the-spec-format.md)

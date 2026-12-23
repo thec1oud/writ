@@ -90,7 +90,7 @@ func (decoded Decoded) ResolveInputs(given map[string]string) (Values, error) {
 
 // Arguments returns an argument list with each input reference replaced by
 // that input's value, as a whole argument. A literal is kept as written:
-// nothing inside a string is ever substituted (ADR 0055).
+// nothing inside a string is ever substituted (ADR 0060).
 func (values Values) Arguments(arguments []Argument) []string {
 	out := make([]string, len(arguments))
 	for index, argument := range arguments {
