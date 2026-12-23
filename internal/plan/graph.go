@@ -14,9 +14,9 @@ type graph struct {
 	barrier    map[string]bool
 }
 
-// barrierName names the barrier after batch index, counted from one, in a
-// form no step id can take.
-func barrierName(index int) string {
+// BatchEnd names, in a cycle, the barrier after the batch at index, counted
+// from one in the name, in a form no step id can take.
+func BatchEnd(index int) string {
 	return "(the end of batch " + strconv.Itoa(index+1) + ")"
 }
 
@@ -29,8 +29,8 @@ func newGraph(plan *Plan) graph {
 		}
 	}
 	for index := 0; index+1 < len(plan.Rollout.Batches); index++ {
-		built.barrier[barrierName(index)] = true
-		built.nodes = append(built.nodes, barrierName(index))
+		built.barrier[BatchEnd(index)] = true
+		built.nodes = append(built.nodes, BatchEnd(index))
 	}
 	for id, step := range plan.Steps {
 		built.nodes = append(built.nodes, id)
@@ -44,10 +44,10 @@ func newGraph(plan *Plan) graph {
 			continue
 		}
 		if batch > 0 {
-			built.successors[barrierName(batch-1)] = append(built.successors[barrierName(batch-1)], id)
+			built.successors[BatchEnd(batch-1)] = append(built.successors[BatchEnd(batch-1)], id)
 		}
 		if batch+1 < len(plan.Rollout.Batches) {
-			built.successors[id] = append(built.successors[id], barrierName(batch))
+			built.successors[id] = append(built.successors[id], BatchEnd(batch))
 		}
 	}
 	slices.Sort(built.nodes)
@@ -155,4 +155,43 @@ func Cycle(plan *Plan) []string {
 		return nil
 	}
 	return built.cycle(unordered)
+}
+
+// Follows returns the ids of the steps that come after the step id, by its
+// edges and its batches.
+func Follows(plan *Plan, id string) map[string]bool {
+	built := newGraph(plan)
+	return built.reach(id, built.successors)
+}
+
+// Precedes returns the ids of the steps that come before the step id, by its
+// edges and its batches.
+func Precedes(plan *Plan, id string) map[string]bool {
+	built := newGraph(plan)
+	predecessors := map[string][]string{}
+	for node, successors := range built.successors {
+		for _, successor := range successors {
+			predecessors[successor] = append(predecessors[successor], node)
+		}
+	}
+	return built.reach(id, predecessors)
+}
+
+func (built graph) reach(from string, next map[string][]string) map[string]bool {
+	seen := map[string]bool{}
+	queue := []string{from}
+	for len(queue) > 0 {
+		node := queue[0]
+		queue = queue[1:]
+		for _, neighbour := range next[node] {
+			if !seen[neighbour] {
+				seen[neighbour] = true
+				queue = append(queue, neighbour)
+			}
+		}
+	}
+	for node := range built.barrier {
+		delete(seen, node)
+	}
+	return seen
 }
