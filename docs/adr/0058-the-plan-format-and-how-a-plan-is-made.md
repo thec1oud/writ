@@ -99,6 +99,8 @@ controller and by `writ-target`. If one fails, the run stops in the state
   - `targets`, each with its address, port and roles;
   - `rollout`: the batches as lists of target names, the pause, and how many
     targets may fail;
+  - `requested`, the steps and services the plan was asked to run
+    (ADR 0060), each with at least one step in the plan;
   - `steps`.
 - **Nothing is left to a default.** Every value the spec leaves out (the
   activation, a check's interval, the port, the batches) is written out, so a
@@ -119,7 +121,7 @@ controller and by `writ-target`. If one fails, the run stops in the state
 - `<target>.<step>` for a target-scoped `exec` step;
 - `<step>` for a release-scoped one, whose `target` is its runner.
 
-Names hold no `.` (ADR 0055), so no two ids collide, and every id is a valid
+Names hold no `.` (ADR 0060), so no two ids collide, and every id is a valid
 systemd unit name prefix (`systemd.unit(5)`).
 
 **Every step carries every part of the step model** (ADR 0056):
@@ -166,16 +168,24 @@ step; other drift does not.
 30 minutes, install 10 minutes, switch 1 minute. Activate and check take the
 service's health check timeout, since each is done when that check passes.
 
-**A plan with nothing to change is not made.** The planner reports that
-nothing would change, as Terraform reports "No changes", and no plan is
-stored or approved.
+**The expiry** is the time the plan is made, to the second, plus the
+environment's lifetime, which is refused beyond its tier's longest
+(ADR 0048). A plan carrying a break-glass lives no longer than the
+environment's break-glass allows (ADR 0051), so its lifetime is shortened to
+that where it is shorter; a break-glass where the environment allows none is
+refused.
+
+**A plan with nothing to change, and nothing asked to run, is not made.** The
+planner reports that nothing would change, as Terraform reports "No changes",
+and no plan is stored or approved.
 
 **Making and loading.**
 
 - **The planner is a pure function** of the decoded spec, the environment, the
-  inputs given, the artifacts and secret versions resolved, the targets'
-  reports, the trust root's limits for the environment, and the time. Given
-  the same, it makes the same bytes, whatever order the reports came in.
+  inputs given, the nodes asked to run, the artifacts and secret versions
+  resolved, the targets' reports, the trust root's limits for the environment,
+  and the time. Given the same, it makes the same bytes, whatever order the
+  reports came in.
 - It refuses a resolution the plan does not use, and asks for the ones it
   needs, so nothing is resolved silently and nothing given is ignored.
 - **A reader loads a plan in this order:**

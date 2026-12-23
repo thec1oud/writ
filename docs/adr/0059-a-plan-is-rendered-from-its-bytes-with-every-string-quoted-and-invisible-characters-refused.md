@@ -74,8 +74,8 @@ target's report, the tier, the author.
 
 1. every break-glass, saying that the artifact has no provenance, who signed
    it, with what kind of key, from which commit, and why;
-2. the plan's hash, application, environment with its tier, author, expiry and
-   the run the approval is for;
+2. the plan's hash, application, environment with its tier, author, expiry,
+   the run the approval is for, and the steps and services it was asked to run;
 3. each weaker choice, marked as weaker:
    - an `env` secret;
    - a credential not encrypted at rest on a target;
@@ -83,8 +83,9 @@ target's report, the tier, the author.
 4. each artifact with its digest, source and provenance (repository, commit,
    workflow and ref), or that it has none;
 5. each target, with each service changing from the release it runs now to the
-   new one, or that it is unchanged. Where a target now runs other than the
-   plan expects, that is shown: the step will be refused;
+   new one, activated again with its release unchanged, or unchanged. Where a
+   target now runs other than the plan expects, that is shown: the step will be
+   refused;
 6. the rollout: batches, pause and failures tolerated;
 7. each step, in an order that follows the graph, with every part of its step
    model; `exec` steps with their profile and what it allows, each argument on

@@ -70,6 +70,20 @@ Precedents it follows:
 6. **A secret could not be rotated without a new build.** Only a target not
    running the release was planned for, so a new secret version alone changed
    nothing.
+7. **Nothing could be run on request.** A step ran only with a new release,
+   so a migration whose own bundle changed, or a service that needed
+   restarting, made no plan. Other tools ask for it explicitly:
+   `kubectl rollout restart`, `nomad job restart`, `cap <stage> deploy:migrate`.
+8. **A reload cannot deliver every form of secret.** systemd copies a
+   service's credentials when it starts it, and systemd 255 spawns the first
+   `ExecReload=` command without writing them again
+   (`src/core/service.c`, `service_enter_reload`); an `EnvironmentFile=` is
+   read when a process is spawned (`systemd.exec(5)`). A service activated by
+   `reload` keeps the credentials and environment it started with. Refreshing
+   credentials on reload arrived later, as `RefreshOnReload=credentials`.
+
+ADR 0056 is read with the changes below rather than superseded, as ADR 0056
+itself reads ADR 0028.
 
 ## Decision
 
@@ -96,19 +110,21 @@ version that is refused if unknown, and naming its `application`. It holds:
 - **`services`**: what runs where. Each names:
   - its `artifact`;
   - the `roles` of the targets it runs on;
-  - its admin-installed `units`: one or more, or none for a release with no
-    process, which is activated by `none`;
+  - its admin-installed `units`: one or more, each named once, or none for a
+    release with no process, which is activated by `none` and receives no
+    secrets;
   - how it is `activate`d after a switch: `restart` (the default), `reload`
     or `none`;
-  - the secrets it receives;
+  - the secrets it receives; a service activated by `reload` receives them
+    only as files, which its program reads again itself;
   - a `health` check: an `http` URL and status, a `tcp` host and port, or a
     `command` with the `profile` it runs under; with a required `timeout`,
     and an `interval` that is 2s when not given.
 
   The planner expands each service into the built-in steps receive, install,
   switch, activate and check for every target, and plans none of them for a
-  target already running the release with the secrets it would deliver
-  (ADR 0056).
+  target already running the release with the secrets it would deliver, unless
+  the plan is asked to run the service (ADR 0056).
 - **`steps`**: `exec` steps, each with:
   - `run`, an argument list, never a shell string;
   - `scope`: `target` with `roles`, or `release` with a `runner`. A runner is
@@ -121,8 +137,8 @@ version that is refused if unknown, and naming its `application`. It holds:
     `timeout`, `skippable`;
   - plain `env` values shown in the plan, and the secrets it receives.
 - **`environments`**: each names:
-  - its targets, as the trust root names its hosts, with only how to reach
-    them (`address`, `port`);
+  - its targets, as the trust root names its hosts, each with its `roles` and
+    how to reach it (`address`, `port`), and nothing that decides trust;
   - its plan lifetime (ADR 0048);
   - its batches: `sizes`, a list whose last entry repeats, as Ansible's
     `serial` takes one; a `pause`; and `max_failures`, how many targets may
@@ -134,7 +150,13 @@ version that is refused if unknown, and naming its `application`. It holds:
 either, with names unique across both. An edge names one of:
 
 - a step;
-- a whole service: before its first built-in step, or after its last;
+- a whole service: before its switch, or before its activation where the
+  plan does not switch it, and after its check. Its receive and install
+  belong to its release, which every service and step of that artifact on the
+  host shares, so an edge to a whole service does not hold them back, as
+  Debian orders the configuring of packages and not their unpacking (Debian
+  Policy 7.2); an edge that has to order them names `<service>:receive` or
+  `<service>:install`;
 - one built-in step of a service, as `<service>:<step>`.
 
 **An edge belongs to the node that declares it, and binds this way:**
@@ -154,7 +176,10 @@ would need a later batch to finish before an earlier one. Nodes the graph
 leaves unordered may run at once, within the batches.
 
 **Batches apply to switch, activate, check and target-scoped steps**, and each
-step has a timeout (ADR 0056). Receive and install wait for no batch. **The
+step has a timeout (ADR 0056); where ADR 0056 lists only switch, activation
+and check, read target-scoped steps too. Receive and install wait for no
+batch, and only an edge that names one of them orders them; that is how
+ADR 0056's "every target gets them first" is read. **The
 targets with batched steps are taken in the order of their names** and cut
 into the declared sizes, so a first target alone in a batch of one is the one
 whose name sorts first.
@@ -164,6 +189,19 @@ service it has an edge to, or of any service if it has none:
 
 - a release-scoped step once, on its runner;
 - a target-scoped step on each of its targets where such a release changes.
+
+**A plan can be asked to run nodes** (`writ plan --run <node>`), and names
+each one it was asked for:
+
+- a step runs as above whatever changed, on its runner or on every target of
+  its roles, with its release received and installed;
+- a service is activated and checked on each of its targets, with no receive,
+  install or switch where its release is unchanged: a rolling restart, or a
+  reload for a service activated by `reload`.
+
+A restart changes no release, so the steps tied to the service run only if
+they are asked for too. A step's artifact is resolved for every plan and used
+only where the step runs.
 
 **A node that runs a release's own program names it with `artifact`** and runs
 in that release's directory, never in `current` (ADR 0056). Relative paths in
@@ -187,10 +225,19 @@ a file at a path relative to the service's secret directory, or an
 environment variable with a name. One that says nothing receives a credential
 named after the secret (ADR 0049).
 
-**A service's secrets are delivered with its activation.** Where a target runs
-the release but the secrets it last delivered for a service (by version and
-form, never by value) differ from what the plan delivers, the service is
+**A service's secrets are delivered with its activation**, exactly the plan's
+set: any other that writ delivered to the service is removed. Where a target
+runs the release but the secrets it last delivered for a service (by version
+and form, never by value) differ from what the plan delivers, the service is
 activated and checked again, with no receive, install or switch.
+
+**An activation with no switch has nothing to switch back.** If its check
+fails, the target has failed, and counts against `max_failures`; the secrets
+it held before are not restored, since a rotated secret may already be revoked
+at its store. A switch back after a failed check (ADR 0056) restores the
+release, not its secrets. Where ADR 0056 judges an activation by what started
+after the switch, read, for an activation with no switch, after the
+activation began.
 
 **What decides trust is not in the spec**: tiers, artifact rules, access
 profiles' definitions, break-glass, host keys and the deploy user belong to
@@ -199,12 +246,13 @@ the trust root (ADRs 0039, 0051, 0052, 0057).
 **Plugin fields live under `with`**, validated by the plugin's schema fragment
 (ADR 0033), so a plugin can never add to or change writ's own fields.
 
-**Names** (of the application, inputs, artifacts, secrets, services, steps,
-environments and targets) are lowercase letters, digits, `_` and `-`,
-beginning with a letter, at most 63 characters. So neither `:` nor `.` ever
-appears in one, and each can name a unit instance. Field names are
-snake_case. Durations are Go duration strings (`4h`, `30s`). Relative paths in
-the spec resolve against the spec's own directory.
+**Names** (of the application, inputs, artifacts, secrets and their stores,
+services, steps, environments, targets, roles and profiles) are lowercase
+letters, digits, `_` and `-`, beginning with a letter, at most 63 characters. So
+neither `:` nor `.` ever appears in one, and each can name a unit instance.
+Field names are snake_case. Durations are Go duration strings (`4h`, `30s`).
+Other relative paths in the spec, such as in a plugin's fields, resolve against
+the spec's own directory.
 
 ## Consequences
 
@@ -231,6 +279,15 @@ the spec resolve against the spec's own directory.
   in a later format.
 - A secret is rotated by a plan that activates the services receiving it,
   with no new build.
+- A migration on its own, or a restart, is asked for by name, shown in the
+  plan and approved like any other change.
+- Two services of one build can be ordered as wholes.
+- A service activated by `reload` reads its secrets from files; one that
+  receives a credential or an environment variable is activated by
+  `restart`. Hosts that
+  report `RefreshOnReload=credentials` can lift that in a later format.
+- A failed rotation leaves the target failed rather than guessing at the
+  previous secret; the run halts as `max_failures` says.
 
 ## Alternatives considered
 
@@ -255,6 +312,20 @@ the spec resolve against the spec's own directory.
   build are common, and a job's own artifact would have nowhere to go.
 - **A release directory per node that names an artifact.** Rejected: the same
   bytes installed and verified once per user of them.
+- **A whole service bound before its receive.** Rejected: receive and install
+  are shared by every service of the release, so two services of one build
+  could not be ordered as wholes at all.
+- **One built-in step asked for, such as `<service>:activate`.** Rejected: an
+  activation is done only when its health check passes, and the service, in
+  its batches, is the unit a restart is.
+- **A restart as an action of its own on the host.** Rejected: it would change
+  production without a plan or an approval.
+- **A step's last inputs reported and compared**, to run it when they change.
+  Not chosen now: every host would keep state per step, and running again
+  because inputs changed suits only idempotent steps; `--run` says it
+  explicitly.
+- **Credentials and environment files refreshed by reload.** Not available on
+  systemd 255; `RefreshOnReload=credentials` can be used once hosts report it.
 - **Health commands under the built-in profile.** Rejected: user code would
   hold the access that exists so that only writ's own steps can change a
   release.
@@ -265,7 +336,8 @@ the spec resolve against the spec's own directory.
   so.
 - **Edges between services as barriers over all their targets.** Rejected:
   with more than one batch such a barrier is nearly always impossible, since a
-  service's unbatched receive would wait for a later batch's check.
+  service's switch in an early batch would wait for another's check in a later
+  one.
 - **A target-scoped step run on every target in every plan.** Rejected: no
   plan would ever be empty, and a target already running the release would
   still run steps tied to it.
