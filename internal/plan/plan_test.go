@@ -485,6 +485,17 @@ func TestLoading(t *testing.T) {
 		// THEN it is refused, naming the cycle through the end of the first batch
 		requireRefused(t, err, "steps", "(the end of batch 1)")
 	})
+
+	t.Run("a plan naming a request it holds no step of is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a requested node with no step in the plan")
+
+		// GIVEN a plan foo naming bar as requested
+		// AND no step of foo is bar or one of bar's
+
+		// WHEN foo is loaded
+
+		// THEN it is refused, naming the request
+	})
 }
 
 func mustMarshal(t *testing.T, value any) string {

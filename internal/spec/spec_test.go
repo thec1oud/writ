@@ -1106,4 +1106,40 @@ func TestChecks(t *testing.T) {
 			require.Equal(t, messages[0], message)
 		}
 	})
+
+	t.Run("a service activated by reload receives secrets only as files", func(t *testing.T) {
+		t.Skip("drafted: refuses a credential or env secret for a service activated by reload")
+
+		// GIVEN the service bar, activated by reload, receiving the secret foo, one case each:
+		//   as a credential, said or by default,
+		//   as the environment variable FOO,
+		//   as the file foo
+
+		// WHEN the spec is decoded
+
+		// THEN the first two are refused, naming bar and foo, since a reload starts no process
+		// AND the file is accepted
+	})
+
+	t.Run("a service activated by none names no units and receives no secrets", func(t *testing.T) {
+		t.Skip("drafted: refuses units or secrets for a service activated by none")
+
+		// GIVEN the service bar, activated by none, one case each:
+		//   naming the unit bar.service,
+		//   receiving the secret foo
+
+		// WHEN the spec is decoded
+
+		// THEN it is refused, naming bar's units or bar's secret foo
+	})
+
+	t.Run("a unit named twice is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a service that names one unit twice")
+
+		// GIVEN the service bar naming the unit bar.service twice
+
+		// WHEN the spec is decoded
+
+		// THEN it is refused, naming bar's second unit
+	})
 }

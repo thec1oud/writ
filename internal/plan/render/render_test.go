@@ -441,4 +441,15 @@ func TestRendering(t *testing.T) {
 		// THEN rendering is refused, naming foo
 		requireRefused(t, text, err, `break_glass["`+string(foo)+`"]`, "another environment")
 	})
+
+	t.Run("the steps and services a plan was asked to run are shown", func(t *testing.T) {
+		t.Skip("drafted: shows the requested nodes and a service activated again")
+
+		// GIVEN a plan foo asked to run the service bar, whose release is unchanged on target baz
+
+		// WHEN foo is rendered
+
+		// THEN it shows bar as requested
+		// AND shows bar on baz as activated again with its release unchanged
+	})
 }

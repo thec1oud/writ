@@ -199,6 +199,19 @@ func TestActivating(t *testing.T) {
 		// THEN only foo's runs
 		// AND each refusal names the service and why
 	})
+
+	t.Run("an activation delivers exactly the plan's secrets", func(t *testing.T) {
+		t.Skip("drafted: delivers the plan's secrets and removes any other writ delivered")
+
+		// GIVEN the service foo, to which writ delivered the secrets bar and baz
+		// AND a plan activating foo with bar alone
+
+		// WHEN foo is activated
+
+		// THEN foo's credentials hold bar at the plan's version
+		// AND baz is gone
+		// AND what the host reports as delivered to foo is bar alone
+	})
 }
 
 func TestUnitFiles(t *testing.T) {

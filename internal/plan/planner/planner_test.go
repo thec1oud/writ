@@ -482,6 +482,46 @@ func TestPlanning(t *testing.T) {
 			})
 		}
 	})
+
+	t.Run("a step asked for is planned though no release changes", func(t *testing.T) {
+		t.Skip("drafted: plans a requested step when nothing else changes")
+
+		// GIVEN the service foo on target bar, which already runs foo's release
+		// AND the release step baz, running in its own artifact qux's release on bar
+
+		// WHEN a plan asked to run baz is made
+
+		// THEN it holds baz, after qux's receive and install on bar
+		// AND names baz as requested
+		// AND holds no step of foo
+	})
+
+	t.Run("a service asked for is activated and checked again on each of its targets", func(t *testing.T) {
+		t.Skip("drafted: plans a rolling activation of a requested service")
+
+		// GIVEN the service foo on targets bar and baz, both already running its release
+		// AND the target step qux after foo:activate
+
+		// WHEN a plan asked to run foo is made
+
+		// THEN bar and baz each have foo's activate and check, and nothing else of foo
+		// AND both assert that foo runs the release it runs
+		// AND qux is not planned, since no release changed
+	})
+
+	t.Run("a name asked for that is no step or service in the environment is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a request for a node the environment does not run")
+
+		// GIVEN the environment foo, whose targets have none of the roles of the service bar
+		// AND, one case each, a plan for foo asked to run
+		//   baz, which the spec does not name,
+		//   bar, which runs on no target of foo,
+		//   bar:activate, a built-in step
+
+		// WHEN the plan is made
+
+		// THEN it is refused, naming the request
+	})
 }
 
 func TestGraph(t *testing.T) {
@@ -705,6 +745,29 @@ func TestGraph(t *testing.T) {
 
 		// THEN it is refused, naming foo and baz
 		requireRefused(t, err, "environments.baz.secrets.foo", "services.bar")
+	})
+
+	t.Run("two services of one artifact can be ordered as wholes", func(t *testing.T) {
+		t.Skip("drafted: orders two services of one artifact without a cycle")
+
+		// GIVEN services foo and bar of the artifact baz, on target qux
+		// AND foo after bar
+
+		// WHEN a plan deploying a new baz is made
+
+		// THEN qux receives and installs baz once, before either switch
+		// AND foo's switch comes after bar's check
+	})
+
+	t.Run("an edge naming a service's receive binds the receive its release shares", func(t *testing.T) {
+		t.Skip("drafted: binds an edge to a service's receive on the shared receive")
+
+		// GIVEN the service foo of the artifact bar, on target baz
+		// AND the target step qux before foo:receive
+
+		// WHEN a plan deploying a new bar is made
+
+		// THEN on baz, bar's receive comes after qux
 	})
 }
 
