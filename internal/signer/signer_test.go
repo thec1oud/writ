@@ -226,15 +226,33 @@ func TestSigning(t *testing.T) {
 	})
 
 	t.Run("every purpose signs in a namespace of its own", func(t *testing.T) {
-		t.Skip("drafted: gives requests and trust roots namespaces of their own")
-
 		// GIVEN the purposes approval, authorship, break-glass, request and trust-root
+		purposes := map[string]signer.Purpose{
+			"approval": signer.Approval, "authorship": signer.Authorship, "break-glass": signer.BreakGlass,
+			"request": signer.Request, "trust-root": signer.TrustRoot,
+		}
 		// AND a message foo signed for each
+		key := ed25519Key(t)
+		foo := []byte("foo")
+		for madeFor, made := range purposes {
+			signature := sign(t, key, made, foo)
+			for checkedFor, checked := range purposes {
+				t.Run(madeFor+" as "+checkedFor, func(t *testing.T) {
+					// WHEN each signature is verified for each other purpose
+					_, err := signer.Verify(checked, foo, signature, keys(key))
 
-		// WHEN each signature is verified for each other purpose
-
-		// THEN it is refused
-		// AND each purpose's namespace is <purpose>@writ.thec1oud.uk
+					// THEN it is refused
+					if madeFor == checkedFor {
+						require.NoError(t, err)
+					} else {
+						require.ErrorContains(t, err, `"`+madeFor+`@writ.thec1oud.uk"`)
+					}
+				})
+			}
+			// AND each purpose's namespace is <purpose>@writ.thec1oud.uk
+			require.Equal(t, madeFor+"@writ.thec1oud.uk", made.Namespace())
+			require.Equal(t, madeFor, made.String())
+		}
 	})
 
 	t.Run("nothing is signed or verified for no purpose", func(t *testing.T) {
