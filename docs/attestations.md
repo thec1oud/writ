@@ -1,0 +1,134 @@
+# Attestations
+
+The signed documents writ makes about plans and artifacts, and how they are
+signed. Every host checks them, with no server to ask, before it runs
+anything. The decisions behind them are in
+[ADR 0061](adr/0061-attestations-in-writs-own-code-signed-as-ssh-signatures.md),
+[ADR 0046](adr/0046-approvals-are-signed-attestations-that-may-name-a-run.md)
+and [ADR 0051](adr/0051-break-glass-when-no-hosted-build-can-be-had.md).
+
+Each predicate type below is a URI under `https://writ.thec1oud.uk/`. Until
+that address serves them, this page is their specification.
+
+## The envelope
+
+An attestation is a [DSSE](https://github.com/secure-systems-lab/dsse)
+envelope:
+
+```json
+{
+  "payloadType": "application/vnd.in-toto+json",
+  "payload": "<base64 of the Statement>",
+  "signatures": [{"keyid": "SHA256:<fingerprint>", "sig": "<base64 of the signature>"}]
+}
+```
+
+- The signature is made over DSSE's PAE of the payload type and the payload.
+- writ writes standard base64. It reads standard or URL-safe base64, padded,
+  as DSSE requires, and refuses any other form.
+- `keyid` is the signing key's SHA256 fingerprint, as `ssh-keygen -l` prints
+  it. It is a hint: a key is tried only if the keyid names it or is absent,
+  and the signer is the key whose signature verifies.
+- An envelope may hold several signatures. An approval, an authorship
+  attestation and a break-glass statement hold exactly one.
+- Fields the envelope does not define are ignored, as DSSE requires. A name
+  that appears twice in one object is refused.
+
+## The Statement
+
+The payload is an [in-toto Statement v1](https://github.com/in-toto/attestation/blob/v1.2.0/spec/v1/statement.md),
+written in canonical JSON (RFC 8785):
+
+```json
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [{"digest": {"sha256": "<64 lowercase hex digits>"}}],
+  "predicateType": "https://writ.thec1oud.uk/attestation/approval/v1",
+  "predicate": {"environment": "production", "reason": "release 1.4"}
+}
+```
+
+- Only Statement v1 is accepted.
+- There is exactly one subject, and its digest is exactly one SHA-256, in
+  lowercase hex. Its other fields are ignored.
+- Fields of the Statement that it does not define are ignored, as in-toto
+  requires. **The predicates below refuse any field they do not define.**
+- No predicate holds a time stated by its signer. When a time matters, it is
+  the time a host recorded
+  ([ADR 0040](adr/0040-a-signatures-time-comes-from-an-observer.md)).
+
+## Approval
+
+`https://writ.thec1oud.uk/attestation/approval/v1`
+
+Subject: the plan's hash, the SHA-256 of its stored bytes
+([ADR 0058](adr/0058-the-plan-format-and-how-a-plan-is-made.md)).
+
+| Field | | |
+|---|---|---|
+| `environment` | required | The plan's environment. An approval whose environment differs from the plan's is refused. |
+| `reason` | required | Why the approver approves. Never empty. |
+| `run` | optional | The run this approval allows, as a name ([ADR 0060](adr/0060-the-spec-format-with-shared-releases-and-bound-edges.md)). An approval naming no run is used up by the first run of its plan. |
+| `gate` | optional | The gate this approval opens, as the gate step's name ([ADR 0029](adr/0029-mid-run-control-and-gates.md)). |
+
+## Authorship
+
+`https://writ.thec1oud.uk/attestation/authorship/v1`
+
+Subject: the plan's hash. The predicate is the empty object, `{}`. Whoever
+signed it is the plan's author. An authorship attestation never counts as an
+approval.
+
+## Break-glass
+
+`https://writ.thec1oud.uk/attestation/break-glass/v1`
+
+Subject: the digest of the artifact it lets be installed without provenance.
+
+| Field | | |
+|---|---|---|
+| `environment` | required | The one environment it is for. |
+| `commit` | required | The commit the artifact was built from: 40 or 64 lowercase hex digits. |
+| `source` | required | The digest of the git bundle kept with it, as `sha256:<hex>`. |
+| `reason` | required | Why no hosted build could be had. Never empty. |
+
+A plan names a break-glass statement by the SHA-256 of the envelope's
+payload, written `sha256:<hex>`, never by the envelope's bytes, which can
+change without changing what was signed.
+
+## Signatures
+
+A signature is an [SSH signature](https://github.com/openssh/openssh-portable/blob/V_9_6_P1/PROTOCOL.sshsig)
+(SSHSIG), in its binary form, over the PAE, hashed with sha512. Its namespace
+names the purpose, so a signature made for one purpose never verifies for
+another, nor as a git commit signature:
+
+| Purpose | Namespace |
+|---|---|
+| Approval | `approval@writ.thec1oud.uk` |
+| Authorship | `authorship@writ.thec1oud.uk` |
+| Break-glass | `break-glass@writ.thec1oud.uk` |
+
+Accepted keys are the plain keys OpenSSH 9.6 accepts by default:
+
+- `ssh-ed25519`;
+- `ecdsa-sha2-nistp256`, `-nistp384` and `-nistp521`;
+- FIDO2 keys, `sk-ssh-ed25519@openssh.com` and
+  `sk-ecdsa-sha2-nistp256@openssh.com`;
+- RSA keys of at least 2048 bits, signing as `rsa-sha2-512` or
+  `rsa-sha2-256`.
+
+Certificates, DSA, `ssh-rsa` (SHA-1), `webauthn-sk-ecdsa-sha2-nistp256` and
+hybrid ML-DSA keys are refused.
+
+A FIDO2 signature is refused unless the person touched the key. Whether they
+also gave a PIN is reported to policy, and break-glass requires it. To make a
+key that asks for a PIN at every signature:
+
+```sh
+ssh-keygen -t ed25519-sk -O verify-required
+```
+
+writ signs through your SSH agent, with the key you name by its fingerprint.
+For a key that needs a PIN, the agent asks through `SSH_ASKPASS`, so a
+graphical askpass program must be available to it.
