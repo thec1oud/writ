@@ -78,7 +78,7 @@
         },
         "interval": {
           "type": "string",
-          "description": "Interval is how long to wait between attempts; 2s when not given."
+          "description": "Interval is how long to wait between attempts, longer than zero; 2s\nwhen not given."
         },
         "timeout": {
           "type": "string",

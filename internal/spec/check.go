@@ -486,6 +486,9 @@ func (c *checker) check(at string, check Check, namesArtifact bool) {
 	if ways != 1 {
 		c.add(at, "names exactly one of http, tcp or command")
 	}
+	if check.Interval != nil {
+		c.positive(joinPath(at, "interval"), *check.Interval)
+	}
 	c.positive(joinPath(at, "timeout"), check.Timeout)
 }
 

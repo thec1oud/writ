@@ -902,6 +902,7 @@ func TestChecks(t *testing.T) {
 			"a port that is not one":  {map[string]any{"tcp": map[string]any{"address": "foo.invalid:99999"}, "timeout": "30s"}, "services.bar.health.tcp.address"},
 			"no timeout":              {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}}, "services.bar.health.timeout"},
 			"a timeout of zero":       {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}, "timeout": "0s"}, "services.bar.health.timeout"},
+			"an interval of zero":     {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}, "interval": "0s", "timeout": "30s"}, "services.bar.health.interval"},
 			"two ways of checking":    {map[string]any{"tcp": map[string]any{"address": "foo.invalid:1"}, "command": []any{"bin/bar"}, "timeout": "1s"}, "services.bar.health"},
 		} {
 			t.Run(name, func(t *testing.T) {

@@ -149,8 +149,9 @@ type Check struct {
 	// Profile is the access profile a service's health command runs under.
 	// A step's check runs under the step's own profile and names none.
 	Profile string `json:"profile,omitzero"`
-	// Interval is how long to wait between attempts; 2s when not given.
-	Interval Duration `json:"interval,omitzero"`
+	// Interval is how long to wait between attempts, longer than zero; 2s
+	// when not given.
+	Interval *Duration `json:"interval,omitzero"`
 	// Timeout is how long to keep trying.
 	Timeout Duration `json:"timeout"`
 }
@@ -159,9 +160,10 @@ type Check struct {
 // gives no interval (ADR 0060).
 const DefaultInterval = 2 * time.Second
 
-// IntervalOrDefault returns the check's interval, or DefaultInterval.
+// IntervalOrDefault returns the check's interval, or DefaultInterval when it
+// gives none.
 func (check Check) IntervalOrDefault() time.Duration {
-	if check.Interval.Duration == 0 {
+	if check.Interval == nil {
 		return DefaultInterval
 	}
 	return check.Interval.Duration
