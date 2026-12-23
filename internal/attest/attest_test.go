@@ -123,6 +123,17 @@ func TestAuthoring(t *testing.T) {
 
 		// THEN it is refused, naming the purpose it was signed for
 	})
+
+	t.Run("an authorship attestation is accepted only for the plan whose hash is its subject", func(t *testing.T) {
+		t.Skip("drafted: accepts an authorship only for the plan it names")
+
+		// GIVEN the authorship attestation foo of a plan bar
+		// AND a different plan baz
+
+		// WHEN foo is verified as the authorship of baz
+
+		// THEN it is refused, naming both hashes
+	})
 }
 
 func TestVerifyingEnvelopes(t *testing.T) {
@@ -184,6 +195,16 @@ func TestVerifyingEnvelopes(t *testing.T) {
 		// AND bar is verified as a request
 
 		// THEN both are refused, naming the payload type found
+	})
+
+	t.Run("an envelope whose payload is not an in-toto Statement is refused", func(t *testing.T) {
+		t.Skip("drafted: reads only in-toto payloads as approvals")
+
+		// GIVEN an approval foo of a plan, signed by bar with the payload type application/json
+
+		// WHEN foo is verified as an approval against bar's key
+
+		// THEN it is refused, naming the payload type found
 	})
 
 	t.Run("a payload in either base64 alphabet is read, and no other form", func(t *testing.T) {
