@@ -50,7 +50,7 @@ needs itself; the integration suite tests only the contracts between components
   well-commented solution.
 - **Secrets have their own redacting type**, logging goes through `log/slog`
   only, and no secret is ever an argument, an environment variable of a child
-  process, or part of an error ([ADR 0012](docs/adr/0012-secrets-never-leave-their-type.md)).
+  process, or part of an error ([ADR 0049](docs/adr/0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md)).
   The linter enforces what it can.
 - **Never read or commit `.env` files.** Configuration examples go in
   `.env.example`.
