@@ -8,11 +8,12 @@ import (
 	"net"
 	"net/url"
 	"path"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
+
+	names "github.com/thec1oud/writ/internal/name"
 )
 
 // builtInSteps are the built-in steps every service is expanded into, in
@@ -22,14 +23,6 @@ var builtInSteps = []string{"receive", "install", "switch", "activate", "check"}
 // BuiltInProfile is the access profile built-in steps run under, which no
 // exec step may name (ADR 0057).
 const BuiltInProfile = "builtin"
-
-var (
-	nameGrammar     = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
-	variableGrammar = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	// serviceUnit is a systemd service unit's name, template instances
-	// included (systemd.unit(5)).
-	serviceUnit = regexp.MustCompile(`^[A-Za-z0-9:_.\\-]+(@[A-Za-z0-9:_.\\-]*)?\.service$`)
-)
 
 // checker collects every problem a schema cannot express.
 type checker struct {
@@ -62,7 +55,7 @@ func (c *checker) add(path, reason string) {
 // holding a control, bidirectional or invisible character is reported by
 // that character, escaped (ADR 0033).
 func (c *checker) name(path, name string) {
-	if nameGrammar.MatchString(name) {
+	if names.Valid(name) {
 		return
 	}
 	for _, character := range name {
@@ -71,7 +64,7 @@ func (c *checker) name(path, name string) {
 			return
 		}
 	}
-	c.add(path, "a name is lowercase letters, digits, _ and -, starting with a letter, at most 63 characters")
+	c.add(path, names.Rule)
 }
 
 func (c *checker) names() {
@@ -189,7 +182,7 @@ func (c *checker) services() {
 			c.add(joinPath(at, "units"), "missing; a service activated by "+service.ActivateOrDefault()+" names the units to "+service.ActivateOrDefault())
 		}
 		for index, unit := range service.Units {
-			if !serviceUnit.MatchString(unit) {
+			if !names.ServiceUnit(unit) {
 				c.add(fmt.Sprintf("%s[%d]", joinPath(at, "units"), index), "a systemd service unit's name, ending in .service")
 			}
 		}
@@ -231,7 +224,7 @@ func (c *checker) steps() {
 		}
 		c.command(joinPath(at, "run"), step.Run, named)
 		for variable, value := range step.Env {
-			if !variableGrammar.MatchString(variable) {
+			if !names.Variable(variable) {
 				c.add(joinPath(joinPath(at, "env"), variable), "not a valid environment variable name")
 			}
 			c.argument(joinPath(joinPath(at, "env"), variable), value)
@@ -342,7 +335,7 @@ func (c *checker) secretUses(at string, uses map[string]SecretUse, env map[strin
 		}
 		if use.Env != "" {
 			forms++
-			if !variableGrammar.MatchString(use.Env) {
+			if !names.Variable(use.Env) {
 				c.add(joinPath(useAt, "env"), "not a valid environment variable name")
 			}
 		}
