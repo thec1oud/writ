@@ -73,6 +73,9 @@ pull request that brings it, as the last change before merging, and its
 | [0055](0055-the-spec-format.md) | The spec declares services, steps as a graph, and environments; trust stays in the trust root | Accepted |
 | [0056](0056-step-model-with-activation-and-timeouts.md) | Steps are built-in kinds or declared `exec` steps, each with a timeout; services are activated by restart, reload or not at all; an interrupted unsafe step becomes unknown; release steps run on a named runner | Accepted |
 | [0057](0057-steps-run-as-instances-of-templates-services-reloaded-or-restarted.md) | `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them | Accepted |
+| [0058](0058-the-plan-format-and-how-a-plan-is-made.md) | A plan is one canonical JSON document of a versioned format, made by a pure planner, hashed over its stored bytes, with every step's precondition derived and re-checked just before the step runs | Proposed |
+| [0059](0059-a-plan-is-rendered-from-its-bytes-with-every-string-quoted-and-invisible-characters-refused.md) | A plan is rendered for approval from its own bytes, with every string quoted, invisible and bidirectional characters refused, and only facts the plan names | Proposed |
+| [0060](0060-the-spec-format-with-shared-releases-and-bound-edges.md) | The spec declares services, steps as a graph, and environments; releases are shared by digest, every command names its profile, and every edge binds or is refused | Proposed |
 
 ## Writing one
 
