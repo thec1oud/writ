@@ -42,7 +42,7 @@ pull request that brings it, as the last change before merging, and its
 | [0024](0024-plugins-over-go-plugin-from-one-binary.md) | Plugins speak gRPC through go-plugin, and the first ones ship inside the `writ` binary | Accepted |
 | [0025](0025-event-journal-on-conditional-writes.md) | The journal is event-sourced, one immutable object per event, on stores that offer create-if-absent writes | Accepted |
 | [0026](0026-leases-held-until-the-run-ends.md) | A run holds its environment's lease until it ends, and hosts refuse older lease epochs | Accepted |
-| [0027](0027-step-model.md) | Steps are built-in kinds or declared `exec` steps; an interrupted unsafe step becomes unknown; release steps run on a named runner | Accepted |
+| [0027](0027-step-model.md) | Steps are built-in kinds or declared `exec` steps; an interrupted unsafe step becomes unknown; release steps run on a named runner | Superseded by 0056 |
 | [0028](0028-rollback-is-a-pre-approved-release-plan.md) | Rollback is a plan to the previous release, approved together with the deploy | Accepted |
 | [0029](0029-mid-run-control-and-gates.md) | A run can pause, retry and wait at gates; changing what it does ends it and needs a new plan | Accepted |
 | [0030](0030-secret-stores-sops-and-openbao-read-on-the-host.md) | SOPS and OpenBao are the first secret stores, chosen at `writ init`, and secrets are read on the host | Accepted |
@@ -59,7 +59,7 @@ pull request that brings it, as the last change before merging, and its
 | [0041](0041-builders-and-fixed-verifiers-provenance-for-production.md) | Builders produce artifacts by digest; fixed verifiers on the host check them, and production requires Sigstore-signed provenance | Superseded by 0051 |
 | [0042](0042-three-milestones-with-provenance-in-the-first.md) | writ is built in three milestones, and the first verifies provenance for production | Superseded by 0053 |
 | [0043](0043-pinned-tools-are-named-by-a-hash-of-their-pin.md) | Each pinned tool is installed under a name that carries a hash of its pin | Accepted |
-| [0044](0044-steps-run-as-instances-of-administrator-installed-templates.md) | `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them | Accepted |
+| [0044](0044-steps-run-as-instances-of-administrator-installed-templates.md) | `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them | Superseded by 0057 |
 | [0045](0045-trust-root-rotated-as-tuf-roots-are-with-an-inspect-action.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including an action for reading | Superseded by 0052 |
 | [0046](0046-approvals-are-signed-attestations-that-may-name-a-run.md) | Approvals and authorship are signed in-toto attestations over the plan hash, and an approval may name the run it allows | Accepted |
 | [0047](0047-the-controller-verifies-the-trust-root-from-a-pinned-version.md) | The controller keeps the trust root's versions in the store and verifies them from a version pinned at `writ init` | Accepted |
@@ -69,6 +69,10 @@ pull request that brings it, as the last change before merging, and its
 | [0051](0051-break-glass-when-no-hosted-build-can-be-had.md) | An artifact may come from anywhere and is trusted by its producer, checked on the host; production requires Sigstore-signed provenance or a declared break-glass | Accepted |
 | [0052](0052-trust-root-with-reading-and-break-glass-actions.md) | Each host's trust root is rotated as TUF rotates its root, with permissions written in Cedar, including reading and break-glass | Accepted |
 | [0053](0053-three-milestones-with-break-glass-in-the-first.md) | writ is built in three milestones; the first verifies provenance for production and has break-glass | Accepted |
+| [0054](0054-libraries-for-specs-and-canonical-json.md) | The standard library canonicalizes and decodes JSON; go.yaml.in/yaml/v4, santhosh-tekuri/jsonschema and invopop/jsonschema read and check specs | Accepted |
+| [0055](0055-the-spec-format.md) | The spec declares services, steps as a graph, and environments; trust stays in the trust root | Accepted |
+| [0056](0056-step-model-with-activation-and-timeouts.md) | Steps are built-in kinds or declared `exec` steps, each with a timeout; services are activated by restart, reload or not at all; an interrupted unsafe step becomes unknown; release steps run on a named runner | Accepted |
+| [0057](0057-steps-run-as-instances-of-templates-services-reloaded-or-restarted.md) | `writ-target` runs unprivileged, steps run as instances of administrator-installed templates, and releases are read-only to the services that use them | Accepted |
 
 ## Writing one
 

@@ -62,6 +62,7 @@ The three modules are joined by `go.work`
 | `make test` | The tests of every module, with the race detector. |
 | `make cover` | The tests with a coverage profile in `build/coverage.out`. |
 | `make drafts` | List the behaviours drafted as tests but not implemented yet. |
+| `make generate` | Regenerate the committed files made from the code: the spec's JSON Schema. |
 | `make lint` | The pinned golangci-lint and the pinned shellcheck. |
 | `make fmt` | `gofmt -s` in place. |
 | `make tidy` | `go mod tidy` in every module. |

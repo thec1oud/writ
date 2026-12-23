@@ -24,7 +24,7 @@ func TestHashing(t *testing.T) {
 		//   the spec's digest, an input, an artifact's digest,
 		//   a target added or removed, a step's parameter, a step's check,
 		//   a step's rerun rule, a step's undo, a step's precondition,
-		//   a step's access profile,
+		//   a step's access profile, a step's timeout,
 		//   the digest of an artifact's break-glass statement,
 		//   a step's batch, the expiry, a secret reference's pinned version,
 		//   the plan format version
@@ -69,7 +69,7 @@ func TestHashing(t *testing.T) {
 }
 
 func TestPlanning(t *testing.T) {
-	t.Run("a target already running the release gets no steps to install, switch or restart", func(t *testing.T) {
+	t.Run("a target already running the release gets no steps to install, switch or activate", func(t *testing.T) {
 		t.Skip("drafted: plans nothing to change on a target already running the release")
 
 		// GIVEN a spec deploying artifact foo to targets bar and baz
@@ -79,7 +79,7 @@ func TestPlanning(t *testing.T) {
 		// WHEN the plan is made
 		// plan, err := plan.Make(spec, reports)
 
-		// THEN bar has no install, switch or restart step
+		// THEN bar has no install, switch or activate step
 		// AND baz has all three
 	})
 
@@ -118,27 +118,17 @@ func TestPlanning(t *testing.T) {
 		// THEN qux appears once, on bar
 	})
 
-	t.Run("a release-scoped step whose runner matches no target is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a release-scoped step with no runner")
+	t.Run("a loaded plan whose step is missing part of the step model is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a loaded plan whose step is missing part of the step model")
 
-		// GIVEN a release-scoped step foo whose runner is the role bar
-		// AND no target has the role bar
-
-		// WHEN the plan is made
-
-		// THEN it is refused, naming foo and bar
-	})
-
-	t.Run("a step missing part of the step model is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a step missing part of the step model")
-
-		// GIVEN each step foo, one case each:
+		// GIVEN each plan holding a step foo, one case each:
 		//   an exec step with no check,
 		//   an exec step with no rerun rule,
-		//   a release-scoped step declaring neither undo: none nor an undo step,
+		//   an exec step declaring neither undo: none nor an undo command,
+		//   an exec step with no timeout,
 		//   an exec step naming the built-in profile
 
-		// WHEN the plan is made
+		// WHEN the plan is loaded
 
 		// THEN it is refused, naming foo and what it lacks
 	})
@@ -163,6 +153,104 @@ func TestPlanning(t *testing.T) {
 		// WHEN a plan is made from each
 
 		// THEN the two plans' bytes are identical
+	})
+}
+
+func TestGraph(t *testing.T) {
+	t.Run("an edge to a service's built-in step binds on the same target for a target step", func(t *testing.T) {
+		t.Skip("drafted: binds a target step's edge on the same target")
+
+		// GIVEN the service foo on targets bar and baz
+		// AND the target step qux, after foo:switch and before foo:activate
+
+		// WHEN the plan is made
+
+		// THEN on bar, qux comes after bar's switch and before bar's activate
+		// AND likewise on baz, independently of bar
+	})
+
+	t.Run("an edge to a service's built-in step is a barrier for a release step", func(t *testing.T) {
+		t.Skip("drafted: makes a release step's edge a barrier over every target")
+
+		// GIVEN the service foo on targets bar and baz, in batches of one
+		// AND the release step qux, after foo:install and before foo:switch
+
+		// WHEN the plan is made
+
+		// THEN qux comes after the install on both bar and baz
+		// AND before the switch on either
+	})
+
+	t.Run("an order the batches make impossible is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses an edge the batches make impossible")
+
+		// GIVEN the service foo on targets bar and baz, in batches of one
+		// AND the release step qux, after foo:switch and before foo:activate
+
+		// WHEN the plan is made
+
+		// THEN it is refused, naming qux's edges and the batches
+	})
+
+	t.Run("a cycle is refused, naming its edges", func(t *testing.T) {
+		t.Skip("drafted: refuses a cycle, naming its edges")
+
+		// GIVEN the steps foo, after bar, and bar, after foo
+
+		// WHEN the plan is made
+
+		// THEN it is refused, naming both edges
+	})
+
+	t.Run("a release step runs only when the plan changes a release it is tied to", func(t *testing.T) {
+		t.Skip("drafted: plans a release step only when a release it is tied to changes")
+
+		// GIVEN the services foo and bar, and the release step baz after foo:install
+		// AND, one case each:
+		//   foo's release changing (baz planned),
+		//   only bar's release changing,
+		//   no release changing
+
+		// WHEN the plan is made
+
+		// THEN baz is planned only in the first case
+	})
+
+	t.Run("a release step runs in its artifact's new release, installed on the runner too", func(t *testing.T) {
+		t.Skip("drafted: installs a release step's artifact on the runner without switching")
+
+		// GIVEN the service foo on targets with the role web
+		// AND the release step bar naming foo's artifact, whose runner role baz one target qux has
+
+		// WHEN the plan is made
+
+		// THEN qux receives and installs foo's new release
+		// AND nothing on qux switches or activates
+		// AND bar runs in that release's directory
+	})
+
+	t.Run("a runner that is not exactly one target of the environment is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a runner with no target or several")
+
+		// GIVEN the release step foo whose runner is, one case each:
+		//   the role bar, which no target of the environment has,
+		//   the role bar, which two targets have,
+		//   the target baz, which the environment does not name
+
+		// WHEN the plan is made for that environment
+
+		// THEN it is refused, naming foo, the runner and the targets found
+	})
+
+	t.Run("a secret with no source in the environment is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a secret the environment gives no source")
+
+		// GIVEN the secret foo, received by the service bar
+		// AND an environment baz that gives foo no source
+
+		// WHEN the plan is made for baz
+
+		// THEN it is refused, naming foo and baz
 	})
 }
 

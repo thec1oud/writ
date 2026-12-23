@@ -130,15 +130,15 @@ func TestBatching(t *testing.T) {
 		// AND the second batch started after the first finished and the pause passed
 	})
 
-	t.Run("a run halts when its failures reach the plan's threshold", func(t *testing.T) {
-		t.Skip("drafted: halts a run at its failure threshold")
+	t.Run("a run halts when its failures exceed the number the plan tolerates", func(t *testing.T) {
+		t.Skip("drafted: halts a run once its failures exceed the tolerated number")
 
-		// GIVEN an approved plan in batches of two with a threshold of one failure
-		// AND the first batch's target foo fails its check
+		// GIVEN an approved plan in batches of two that tolerates one failure
+		// AND the first batch's targets foo and bar both fail their check
 
 		// WHEN the plan is applied
 
-		// THEN the run is failed, naming foo
+		// THEN the run is failed, naming foo and bar
 		// AND the second batch never starts
 	})
 }
@@ -169,15 +169,15 @@ func TestPreconditions(t *testing.T) {
 }
 
 func TestSwitchingBack(t *testing.T) {
-	t.Run("a failed check after a switch switches back and restarts, and is journaled", func(t *testing.T) {
-		t.Skip("drafted: switches back and restarts on a failed post-switch check")
+	t.Run("a failed check after a switch switches back and activates again, and is journaled", func(t *testing.T) {
+		t.Skip("drafted: switches back and activates again on a failed post-switch check")
 
 		// GIVEN target foo running release bar
 		// AND an approved plan switching foo to baz, whose check then fails
 
 		// WHEN the plan is applied
 
-		// THEN foo runs bar again, restarted and healthy
+		// THEN foo runs bar again, activated and healthy
 		// AND the journal records the switch back and its reason
 		// AND the run is failed, not done
 	})
@@ -220,6 +220,20 @@ func TestResuming(t *testing.T) {
 
 		// THEN bar ends as each case says
 		// AND an unknown bar stops the run for a person's decision
+	})
+
+	t.Run("a step past its timeout is stopped and settled as an interrupted step", func(t *testing.T) {
+		t.Skip("drafted: stops a step at its timeout and settles it as interrupted")
+
+		// GIVEN run foo whose step bar, with the timeout baz, is still running after baz
+		// AND bar, one case each:
+		//   rerun: safe (runs again),
+		//   rerun: unsafe, its check failing (unknown)
+
+		// WHEN baz passes
+
+		// THEN bar's unit is stopped
+		// AND bar is settled as the case says, as an interrupted step is
 	})
 
 	t.Run("a decision on an unknown step is taken with a reason and journaled", func(t *testing.T) {

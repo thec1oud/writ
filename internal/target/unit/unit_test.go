@@ -61,7 +61,7 @@ func TestRunning(t *testing.T) {
 
 		// GIVEN the deploy user foo
 		// AND each built-in step kind, one case each:
-		//   receive, install, switch, restart, check
+		//   receive, install, switch, activate, check
 
 		// WHEN the step is started
 
@@ -129,29 +129,67 @@ func TestRunning(t *testing.T) {
 	})
 }
 
-func TestRestarting(t *testing.T) {
-	t.Run("a restart is done only when the unit is active, started after the switch, and healthy", func(t *testing.T) {
+func TestActivating(t *testing.T) {
+	t.Run("a restart is done only when each unit is active, started after the switch, and healthy", func(t *testing.T) {
 		t.Skip("drafted: counts a restart done only when active, fresh and healthy")
 
-		// GIVEN service foo, switched to a new release at the time bar
+		// GIVEN service foo, activated by restart, switched to a new release at the time bar
 		// AND after restarting, one case each:
 		//   foo is active, its main process started after bar, its health check passes,
 		//   foo failed to start,
 		//   foo is active with a main process that started before bar,
 		//   foo is active and started after bar, and its health check fails
 
-		// WHEN the restart step finishes
+		// WHEN the activation finishes
 
 		// THEN only the first is done
 		// AND each other names the condition that failed
 	})
 
-	t.Run("only units the trust root names, and the host has installed, can be restarted", func(t *testing.T) {
-		t.Skip("drafted: restarts only named services the host has installed")
+	t.Run("a reload is done only when the reload writ started after the switch succeeded, and healthy", func(t *testing.T) {
+		t.Skip("drafted: counts a reload done only when it succeeded after the switch and is healthy")
+
+		// GIVEN service foo, activated by reload, switched to a new release at the time bar
+		// AND, one case each:
+		//   the reload job writ started after bar succeeds and the health check passes,
+		//   the reload job fails,
+		//   the reload job succeeds and the health check fails
+
+		// WHEN the activation finishes
+
+		// THEN only the first is done
+		// AND its main process start time is not taken as proof either way
+	})
+
+	t.Run("a service with no activation is done when its health check passes", func(t *testing.T) {
+		t.Skip("drafted: counts a service with no activation done on its health check")
+
+		// GIVEN the service foo, activated by none, switched to a new release
+
+		// WHEN its health check, one case each, passes or fails
+
+		// THEN it is done only when the check passes
+		// AND no unit was started, stopped, restarted or reloaded
+	})
+
+	t.Run("every unit of a service is activated before the service counts as done", func(t *testing.T) {
+		t.Skip("drafted: activates every unit of a service")
+
+		// GIVEN the service foo with the units bar and baz, activated by restart
+		// AND baz failing to start
+
+		// WHEN foo is activated
+
+		// THEN foo is not done, naming baz
+		// AND bar's restart is in the record
+	})
+
+	t.Run("only units the trust root names, and the host has installed, can be activated", func(t *testing.T) {
+		t.Skip("drafted: activates only named services the host has installed")
 
 		// GIVEN a trust root naming the services foo and baz
 		// AND a host on which an administrator installed foo but not baz
-		// AND restart steps for, one case each:
+		// AND activation steps for, one case each:
 		//   foo (runs),
 		//   bar, which the trust root does not name,
 		//   baz, which the host has not installed

@@ -46,3 +46,7 @@ linters:
           deny:
             - pkg: "github.com/stretchr/testify"
               desc: "testify is a test-only dependency (ADR 0011)"
+            - pkg: "github.com/invopop/jsonschema"
+              desc: "the schema generator runs in the test that writes the schema, never in a binary (ADR 0054)"
+            - pkg: "github.com/pb33f/ordered-map"
+              desc: "the schema generator's dependency, for its test only (ADR 0054)"
