@@ -77,7 +77,8 @@ type Service struct {
 	// Roles are the roles of the targets the service runs on.
 	Roles []string `json:"roles" jsonschema:"minItems=1"`
 	// Units are the systemd service units an administrator installed for it,
-	// each named once: at least one, or none for a service activated by none.
+	// each a unit that can be started, plain or a template's instance, and
+	// named once: at least one, or none for a service activated by none.
 	Units []string `json:"units,omitzero"`
 	// Activate is how the service is brought onto a new release.
 	Activate string `json:"activate,omitzero" jsonschema:"enum=restart,enum=reload,enum=none"`

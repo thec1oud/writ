@@ -189,7 +189,7 @@ func (c *checker) services() {
 		for index, unit := range service.Units {
 			unitAt := fmt.Sprintf("%s[%d]", joinPath(at, "units"), index)
 			if !names.ServiceUnit(unit) {
-				c.add(unitAt, "a systemd service unit's name, ending in .service")
+				c.add(unitAt, names.ServiceUnitRule)
 			}
 			if named[unit] {
 				c.add(unitAt, "names a unit already named")

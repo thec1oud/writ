@@ -248,7 +248,7 @@
             "type": "string"
           },
           "type": "array",
-          "description": "Units are the systemd service units an administrator installed for it,\neach named once: at least one, or none for a service activated by none."
+          "description": "Units are the systemd service units an administrator installed for it,\neach a unit that can be started, plain or a template's instance, and\nnamed once: at least one, or none for a service activated by none."
         },
         "activate": {
           "type": "string",

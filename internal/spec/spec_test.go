@@ -869,6 +869,7 @@ func TestChecks(t *testing.T) {
 			"reloaded with no units":          {func(service map[string]any) { service["activate"] = "reload"; delete(service, "units") }, "services.bar.units"},
 			"a unit that is not a service":    {func(service map[string]any) { service["units"] = []any{"bar.socket"} }, "services.bar.units[0]"},
 			"a unit path":                     {func(service map[string]any) { service["units"] = []any{"/etc/bar.service"} }, "services.bar.units[0]"},
+			"a template":                      {func(service map[string]any) { service["units"] = []any{"bar@.service"} }, "services.bar.units[0]"},
 			"activated by none with no units": {func(service map[string]any) { service["activate"] = "none"; delete(service, "units") }, ""},
 			"a template instance":             {func(service map[string]any) { service["units"] = []any{"bar@baz.service"} }, ""},
 		} {

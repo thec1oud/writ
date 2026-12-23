@@ -306,7 +306,7 @@ func (v *validator) activation(at string, step Step) {
 	default:
 		v.add(member(at, "activate"), "one of restart, reload or none")
 	}
-	v.sortedNames(member(at, "units"), step.Units, names.ServiceUnit, "a systemd service unit's name, ending in .service")
+	v.sortedNames(member(at, "units"), step.Units, names.ServiceUnit, names.ServiceUnitRule)
 	v.deliveries(member(at, "secrets"), step.Secrets, nil)
 	for index, delivery := range step.Secrets {
 		switch {
