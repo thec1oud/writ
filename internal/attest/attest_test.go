@@ -1,189 +1,485 @@
 package attest_test
 
-import "testing"
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	json "encoding/json/v2"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/ssh"
+
+	"github.com/thec1oud/writ/internal/attest"
+	"github.com/thec1oud/writ/internal/canonical"
+	"github.com/thec1oud/writ/internal/plan"
+	"github.com/thec1oud/writ/internal/signer"
+)
+
+// planBytes returns the stored bytes of a valid plan for the environment
+// bar, the plan format's own golden plan.
+func planBytes(t *testing.T) []byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("__testdata__", "plan.json"))
+	require.NoError(t, err)
+	return bytes.TrimSuffix(data, []byte("\n"))
+}
+
+// changedPlan returns the stored bytes of the plan with change made to it.
+func changedPlan(t *testing.T, change func(document map[string]any)) []byte {
+	t.Helper()
+	var document map[string]any
+	require.NoError(t, json.Unmarshal(planBytes(t), &document))
+	change(document)
+	encoded, err := canonical.Marshal(document)
+	require.NoError(t, err)
+	_, err = plan.Load(encoded)
+	require.NoError(t, err)
+	return encoded
+}
+
+func load(t *testing.T, data []byte) plan.Stored {
+	t.Helper()
+	stored, err := plan.Load(data)
+	require.NoError(t, err)
+	return stored
+}
+
+// key is a signer and the key that verifies it.
+type key struct {
+	signer.Signer
+	public ssh.PublicKey
+}
+
+// counting counts the signatures a signer makes.
+type counting struct {
+	signer.Signer
+	count int
+}
+
+func (counted *counting) Sign(ctx context.Context, purpose signer.Purpose, message []byte) ([]byte, error) {
+	counted.count++
+	return counted.Signer.Sign(ctx, purpose, message)
+}
+
+func newKey(t *testing.T) key {
+	t.Helper()
+	_, private, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	sshSigner, err := ssh.NewSignerFromSigner(private)
+	require.NoError(t, err)
+	made, err := signer.New(sshSigner)
+	require.NoError(t, err)
+	return key{Signer: made, public: sshSigner.PublicKey()}
+}
+
+func publicKeys(keys ...key) []ssh.PublicKey {
+	public := make([]ssh.PublicKey, 0, len(keys))
+	for _, each := range keys {
+		public = append(public, each.public)
+	}
+	return public
+}
+
+func hashOf(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func approve(t *testing.T, data []byte, by key, terms attest.Terms) attest.Envelope {
+	t.Helper()
+	envelope, err := attest.Approve(context.Background(), data, by, terms)
+	require.NoError(t, err)
+	return envelope
+}
+
+// document reads JSON into a generic map.
+func document(t *testing.T, data []byte) map[string]any {
+	t.Helper()
+	var read map[string]any
+	require.NoError(t, json.Unmarshal(data, &read))
+	return read
+}
+
+// payloadOf returns an envelope's payload, read from its JSON.
+func payloadOf(t *testing.T, envelope attest.Envelope) []byte {
+	t.Helper()
+	payload, err := base64.StdEncoding.DecodeString(document(t, envelope.Bytes())["payload"].(string))
+	require.NoError(t, err)
+	return payload
+}
+
+// statementOf returns an envelope's Statement and its predicate.
+func statementOf(t *testing.T, envelope attest.Envelope) (map[string]any, map[string]any) {
+	t.Helper()
+	statement := document(t, payloadOf(t, envelope))
+	return statement, statement["predicate"].(map[string]any)
+}
+
+// signed returns an envelope written as JSON text, with payload signed by
+// by for purpose, so that a test can sign a payload writ would never write.
+// extra is put into the envelope's object as written.
+func signed(t *testing.T, by key, purpose signer.Purpose, payloadType string, payload []byte, extra string) attest.Envelope {
+	t.Helper()
+	return parse(t, signedText(t, by, purpose, payloadType, payload, extra, base64.StdEncoding))
+}
+
+func signedText(t *testing.T, by key, purpose signer.Purpose, payloadType string, payload []byte, extra string, encoding *base64.Encoding) string {
+	t.Helper()
+	sig, err := by.Sign(context.Background(), purpose, attest.PAE(payloadType, payload))
+	require.NoError(t, err)
+	return `{"payloadType":` + quote(t, payloadType) +
+		`,"payload":"` + encoding.EncodeToString(payload) +
+		`","signatures":[{"keyid":` + quote(t, signer.Fingerprint(by.public)) + `,"sig":"` + encoding.EncodeToString(sig) + `"}]` + extra + `}`
+}
+
+func quote(t *testing.T, text string) string {
+	t.Helper()
+	encoded, err := json.Marshal(text)
+	require.NoError(t, err)
+	return string(encoded)
+}
+
+func parse(t *testing.T, text string) attest.Envelope {
+	t.Helper()
+	envelope, err := attest.Parse([]byte(text))
+	require.NoError(t, err)
+	return envelope
+}
+
+// approvalPayload writes an approval Statement of the plan hash as text, so
+// that a test can change any part of it.
+func approvalPayload(subject, predicate string) []byte {
+	return []byte(`{"_type":"https://in-toto.io/Statement/v1","subject":[` + subject +
+		`],"predicateType":"https://writ.thec1oud.uk/attestation/approval/v1","predicate":` + predicate + `}`)
+}
+
+func subjectOf(hexDigest string) string { return `{"digest":{"sha256":"` + hexDigest + `"}}` }
 
 func TestApproving(t *testing.T) {
 	t.Run("an approval's subject is the hash computed from the plan's bytes", func(t *testing.T) {
-		t.Skip("drafted: approves the hash computed from the plan's own bytes")
-
 		// GIVEN the stored bytes of a plan foo
+		foo := planBytes(t)
 		// AND the hash of foo computed in the test
+		hash := hashOf(foo)
 		// AND the approver bar
+		bar := newKey(t)
 
 		// WHEN foo is approved by bar
-		// envelope, err := attest.Approve(ctx, planBytes, signer, attest.Terms{Reason: reason})
+		envelope, err := attest.Approve(context.Background(), foo, bar, attest.Terms{Reason: "baz"})
+		require.NoError(t, err)
 
 		// THEN the approval is an in-toto Statement v1 whose one subject is that hash
-		// AND the approve call takes the plan's bytes, never a hash
+		statement, _ := statementOf(t, envelope)
+		require.Equal(t, "https://in-toto.io/Statement/v1", statement["_type"])
+		require.Equal(t, []any{map[string]any{"digest": map[string]any{"sha256": hash}}}, statement["subject"])
+		require.Equal(t, "application/vnd.in-toto+json", document(t, envelope.Bytes())["payloadType"])
+		approval, err := attest.VerifyApproval(envelope, load(t, foo), publicKeys(bar))
+		require.NoError(t, err)
+		require.Equal(t, "sha256:"+hash, approval.Plan.String())
+		require.Equal(t, signer.Fingerprint(bar.public), approval.Signer.Fingerprint)
+		// AND the approve call took the plan's bytes, never a hash: foo is
+		// all it was given
 	})
 
 	t.Run("an approval records the plan's environment and the approver's reason", func(t *testing.T) {
-		t.Skip("drafted: records the environment and reason in an approval")
-
 		// GIVEN a plan foo for environment bar
+		foo := planBytes(t)
+		require.Equal(t, "bar", load(t, foo).Plan().Environment)
 		// AND the reason baz
+		baz := "baz"
 
 		// WHEN foo is approved
+		envelope := approve(t, foo, newKey(t), attest.Terms{Reason: baz})
 
 		// THEN the predicate names bar and baz
+		statement, predicate := statementOf(t, envelope)
+		require.Equal(t, map[string]any{"environment": "bar", "reason": baz}, predicate)
 		// AND its type is writ's approval predicate type
+		require.Equal(t, "https://writ.thec1oud.uk/attestation/approval/v1", statement["predicateType"])
 	})
 
 	t.Run("an approval may name the run it allows", func(t *testing.T) {
-		t.Skip("drafted: records the run an approval names")
-
 		// GIVEN a plan foo
+		foo := planBytes(t)
 		// AND the run bar
+		bar := "bar"
+		approver := newKey(t)
 
 		// WHEN foo is approved for bar
+		envelope := approve(t, foo, approver, attest.Terms{Reason: "baz", Run: bar})
 
 		// THEN the predicate names bar
+		_, predicate := statementOf(t, envelope)
+		require.Equal(t, bar, predicate["run"])
+		approval, err := attest.VerifyApproval(envelope, load(t, foo), publicKeys(approver))
+		require.NoError(t, err)
+		require.Equal(t, bar, approval.Run)
 		// AND an approval of foo made without a run names none
+		_, predicate = statementOf(t, approve(t, foo, approver, attest.Terms{Reason: "baz"}))
+		require.NotContains(t, predicate, "run")
 	})
 
 	t.Run("an approval may name the gate it opens", func(t *testing.T) {
-		t.Skip("drafted: records the gate an approval opens")
-
 		// GIVEN a plan foo
+		foo := planBytes(t)
 		// AND the gate step bar
+		bar := "bar"
+		approver := newKey(t)
 
 		// WHEN foo is approved for bar
+		envelope := approve(t, foo, approver, attest.Terms{Reason: "baz", Gate: bar})
 
 		// THEN the predicate names bar
+		_, predicate := statementOf(t, envelope)
+		require.Equal(t, bar, predicate["gate"])
+		approval, err := attest.VerifyApproval(envelope, load(t, foo), publicKeys(approver))
+		require.NoError(t, err)
+		require.Equal(t, bar, approval.Gate)
 	})
 
 	t.Run("an approval without a reason is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses an approval without a reason")
-
 		// GIVEN a plan foo
+		foo := planBytes(t)
+		for name, reason := range map[string]string{"empty": "", "only spaces": "  \t"} {
+			t.Run(name, func(t *testing.T) {
+				approver := &counting{Signer: newKey(t)}
 
-		// WHEN foo is approved with an empty reason
+				// WHEN foo is approved with an empty reason
+				_, err := attest.Approve(context.Background(), foo, approver, attest.Terms{Reason: reason})
 
-		// THEN it is refused
-		// AND nothing is signed
+				// THEN it is refused
+				require.ErrorContains(t, err, "reason")
+				// AND nothing is signed
+				require.Zero(t, approver.count)
+			})
+		}
 	})
 
 	t.Run("an approval naming a run or a gate that is not a name is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a run or gate that is not a name")
-
 		// GIVEN a plan foo
+		foo := planBytes(t)
 		// AND the text "Bar Baz", which is not a name
+		bar := "Bar Baz"
 
-		// WHEN foo is approved, one case each:
-		//   for the run "Bar Baz", for the gate "Bar Baz"
+		// WHEN foo is approved, one case each
+		for name, terms := range map[string]attest.Terms{
+			"for the run":  {Reason: "qux", Run: bar},
+			"for the gate": {Reason: "qux", Gate: bar},
+		} {
+			t.Run(name, func(t *testing.T) {
+				approver := &counting{Signer: newKey(t)}
+				_, err := attest.Approve(context.Background(), foo, approver, terms)
 
-		// THEN it is refused
-		// AND nothing is signed
+				// THEN it is refused
+				require.ErrorContains(t, err, `"Bar Baz" is not a name`)
+				// AND nothing is signed
+				require.Zero(t, approver.count)
+			})
+		}
 	})
 
 	t.Run("bytes that are not a plan cannot be approved", func(t *testing.T) {
-		t.Skip("drafted: approves only bytes that load as a plan")
-
 		// GIVEN the bytes foo, which do not load as a plan
+		foo := []byte(`{"writ_plan":1}`)
+		approver := &counting{Signer: newKey(t)}
 
 		// WHEN foo is approved
+		_, err := attest.Approve(context.Background(), foo, approver, attest.Terms{Reason: "bar"})
 
 		// THEN it is refused
+		require.ErrorContains(t, err, "not a plan")
 		// AND nothing is signed
+		require.Zero(t, approver.count)
 	})
 
 	t.Run("an approval whose environment is not its plan's is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses an approval for another environment")
-
 		// GIVEN a plan foo for environment bar
+		foo := planBytes(t)
 		// AND an approval of foo's hash, signed by baz, that names environment qux
+		baz := newKey(t)
+		envelope := signed(t, baz, signer.Approval, attest.PayloadType,
+			approvalPayload(subjectOf(hashOf(foo)), `{"environment":"qux","reason":"quux"}`), "")
 
 		// WHEN it is checked as an approval of foo
+		_, err := attest.VerifyApproval(envelope, load(t, foo), publicKeys(baz))
 
 		// THEN it is refused, naming bar and qux
+		require.ErrorContains(t, err, `"qux"`)
+		require.ErrorContains(t, err, `"bar"`)
 	})
 }
 
 func TestAuthoring(t *testing.T) {
 	t.Run("a plan's authorship is signed over its hash by the principal who made it", func(t *testing.T) {
-		t.Skip("drafted: signs a plan's authorship over its hash")
-
 		// GIVEN the stored bytes of a plan foo
+		foo := planBytes(t)
 		// AND the principal bar making it
+		bar := newKey(t)
 
 		// WHEN foo's authorship is signed by bar
-		// envelope, err := attest.Author(ctx, planBytes, signer)
+		envelope, err := attest.Author(context.Background(), foo, bar)
+		require.NoError(t, err)
 
 		// THEN it is an in-toto Statement whose subject is foo's hash, computed in the test
+		statement, predicate := statementOf(t, envelope)
+		require.Equal(t, []any{map[string]any{"digest": map[string]any{"sha256": hashOf(foo)}}}, statement["subject"])
+		require.Empty(t, predicate)
 		// AND its predicate type is writ's authorship type, not the approval type
+		require.Equal(t, "https://writ.thec1oud.uk/attestation/authorship/v1", statement["predicateType"])
 		// AND its signer is reported as bar
+		authorship, err := attest.VerifyAuthorship(envelope, load(t, foo), publicKeys(bar))
+		require.NoError(t, err)
+		require.Equal(t, signer.Fingerprint(bar.public), authorship.Signer.Fingerprint)
+		require.Equal(t, load(t, foo).Hash(), authorship.Plan)
 	})
 
 	t.Run("an authorship attestation is never accepted as an approval", func(t *testing.T) {
-		t.Skip("drafted: never counts authorship as an approval")
-
 		// GIVEN the authorship attestation foo of a plan bar
+		bar := planBytes(t)
+		author := newKey(t)
+		foo, err := attest.Author(context.Background(), bar, author)
+		require.NoError(t, err)
 
 		// WHEN foo is verified as an approval of bar
+		_, err = attest.VerifyApproval(foo, load(t, bar), publicKeys(author))
 
 		// THEN it is refused, naming the purpose it was signed for
+		require.ErrorContains(t, err, `"authorship@writ.thec1oud.uk"`)
 	})
 
 	t.Run("an authorship attestation is accepted only for the plan whose hash is its subject", func(t *testing.T) {
-		t.Skip("drafted: accepts an authorship only for the plan it names")
-
 		// GIVEN the authorship attestation foo of a plan bar
+		author := newKey(t)
+		bar := planBytes(t)
+		foo, err := attest.Author(context.Background(), bar, author)
+		require.NoError(t, err)
 		// AND a different plan baz
+		baz := changedPlan(t, func(document map[string]any) { document["application"] = "baz" })
 
 		// WHEN foo is verified as the authorship of baz
+		_, err = attest.VerifyAuthorship(foo, load(t, baz), publicKeys(author))
 
 		// THEN it is refused, naming both hashes
+		require.ErrorContains(t, err, "sha256:"+hashOf(bar))
+		require.ErrorContains(t, err, "sha256:"+hashOf(baz))
 	})
 }
 
 func TestVerifyingEnvelopes(t *testing.T) {
 	t.Run("an envelope altered after signing is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses an envelope altered after signing")
-
 		// GIVEN an approval foo, signed by bar
-		// AND a copy of foo with one change, one case each:
-		//   one byte of the payload, the payload type,
-		//   the signature, the key identifier
+		bar := newKey(t)
+		data := planBytes(t)
+		foo := approve(t, data, bar, attest.Terms{Reason: "baz"})
+		// AND a copy of foo with one change, one case each
+		flip := func(text string) string {
+			decoded, err := base64.StdEncoding.DecodeString(text)
+			require.NoError(t, err)
+			decoded[len(decoded)/2] ^= 0x01
+			return base64.StdEncoding.EncodeToString(decoded)
+		}
+		for name, change := range map[string]func(envelope map[string]any){
+			"one byte of the payload": func(envelope map[string]any) { envelope["payload"] = flip(envelope["payload"].(string)) },
+			"the payload type":        func(envelope map[string]any) { envelope["payloadType"] = "application/vnd.in-toto+jsom" },
+			"the signature": func(envelope map[string]any) {
+				signature := envelope["signatures"].([]any)[0].(map[string]any)
+				signature["sig"] = flip(signature["sig"].(string))
+			},
+			"the key identifier": func(envelope map[string]any) {
+				envelope["signatures"].([]any)[0].(map[string]any)["keyid"] = signer.Fingerprint(newKey(t).public)
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				copied := document(t, foo.Bytes())
+				change(copied)
+				encoded, err := canonical.Marshal(copied)
+				require.NoError(t, err)
+				envelope, err := attest.Parse(encoded)
+				if err != nil {
+					return // refused as it is read
+				}
 
-		// WHEN the copy is verified against bar's key
-		// approval, err := attest.VerifyApproval(envelope, stored, keys)
+				// WHEN the copy is verified against bar's key
+				_, err = attest.VerifyApproval(envelope, load(t, data), publicKeys(bar))
 
-		// THEN it is refused
+				// THEN it is refused
+				require.Error(t, err)
+			})
+		}
 	})
 
 	t.Run("an envelope with no signature, or more than one, is refused as an approval", func(t *testing.T) {
-		t.Skip("drafted: an approval holds exactly one signature")
-
 		// GIVEN an approval foo by bar
-		// AND copies of foo, one case each:
-		//   with its signatures removed,
-		//   with a second signature by baz over the same payload
+		bar, baz := newKey(t), newKey(t)
+		data := planBytes(t)
+		foo := approve(t, data, bar, attest.Terms{Reason: "qux"})
+		payload := payloadOf(t, foo)
+		second, err := baz.Sign(context.Background(), signer.Approval, attest.PAE(attest.PayloadType, payload))
+		require.NoError(t, err)
+		// AND copies of foo, one case each
+		for name, testCase := range map[string]struct {
+			change func(signatures []any) []any
+			count  string
+		}{
+			"with its signatures removed": {func([]any) []any { return []any{} }, "0 signatures"},
+			"with a second signature by baz over the same payload": {func(signatures []any) []any {
+				return append(signatures, map[string]any{"keyid": signer.Fingerprint(baz.public), "sig": base64.StdEncoding.EncodeToString(second)})
+			}, "2 signatures"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				copied := document(t, foo.Bytes())
+				copied["signatures"] = testCase.change(copied["signatures"].([]any))
+				encoded, err := canonical.Marshal(copied)
+				require.NoError(t, err)
+				envelope, err := attest.Parse(encoded)
+				require.NoError(t, err)
 
-		// WHEN each is verified as an approval against bar's and baz's keys
+				// WHEN each is verified as an approval against bar's and baz's keys
+				_, err = attest.VerifyApproval(envelope, load(t, data), publicKeys(bar, baz))
 
-		// THEN it is refused, naming how many signatures it holds
+				// THEN it is refused, naming how many signatures it holds
+				require.ErrorContains(t, err, testCase.count)
+			})
+		}
 	})
 
 	t.Run("an envelope signed by a key not given is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a signer that is not trusted")
-
 		// GIVEN an approval foo by bar
+		bar := newKey(t)
+		data := planBytes(t)
+		foo := approve(t, data, bar, attest.Terms{Reason: "qux"})
 		// AND the key baz
+		baz := newKey(t)
 
 		// WHEN foo is verified against baz's key only
+		_, err := attest.VerifyApproval(foo, load(t, data), publicKeys(baz))
 
 		// THEN it is refused, naming bar's fingerprint
+		require.ErrorContains(t, err, signer.Fingerprint(bar.public))
 	})
 
 	t.Run("an approval is accepted only for the plan whose hash is its subject", func(t *testing.T) {
-		t.Skip("drafted: accepts an approval only for the plan it names")
-
 		// GIVEN an approval foo of plan bar
+		approver := newKey(t)
+		bar := planBytes(t)
+		foo := approve(t, bar, approver, attest.Terms{Reason: "qux"})
 		// AND a different plan baz
+		baz := changedPlan(t, func(document map[string]any) { document["application"] = "baz" })
 
 		// WHEN foo is checked as an approval of baz
+		_, err := attest.VerifyApproval(foo, load(t, baz), publicKeys(approver))
 
 		// THEN it is refused, naming both hashes
+		require.ErrorContains(t, err, "sha256:"+hashOf(bar))
+		require.ErrorContains(t, err, "sha256:"+hashOf(baz))
 	})
 
 	t.Run("a request envelope is never accepted as an approval, nor an approval as a request", func(t *testing.T) {
@@ -198,64 +494,154 @@ func TestVerifyingEnvelopes(t *testing.T) {
 	})
 
 	t.Run("an envelope whose payload is not an in-toto Statement is refused", func(t *testing.T) {
-		t.Skip("drafted: reads only in-toto payloads as approvals")
-
 		// GIVEN an approval foo of a plan, signed by bar with the payload type application/json
+		bar := newKey(t)
+		data := planBytes(t)
+		foo := signed(t, bar, signer.Approval, "application/json",
+			approvalPayload(subjectOf(hashOf(data)), `{"environment":"bar","reason":"baz"}`), "")
 
 		// WHEN foo is verified as an approval against bar's key
+		_, err := attest.VerifyApproval(foo, load(t, data), publicKeys(bar))
 
 		// THEN it is refused, naming the payload type found
+		require.ErrorContains(t, err, `"application/json"`)
 	})
 
 	t.Run("a payload in either base64 alphabet is read, and no other form", func(t *testing.T) {
-		t.Skip("drafted: reads standard and URL-safe base64 only")
-
 		// GIVEN an approval foo whose payload holds the characters + and /
-		// AND copies of foo whose payload and signature are written, one case each:
-		//   in URL-safe base64 (accepted),
-		//   without padding, with a line break, with a character outside base64
+		approver := newKey(t)
+		data := planBytes(t)
+		// Three ? and three > in a row put the bits of + and / in every
+		// alignment; up to two letters more make the length need padding.
+		var payload []byte
+		for letters := 0; ; letters++ {
+			payload = approvalPayload(subjectOf(hashOf(data)), `{"environment":"bar","reason":"???>>>`+strings.Repeat("a", letters)+`"}`)
+			if len(payload)%3 != 0 {
+				break
+			}
+		}
+		encoded := base64.StdEncoding.EncodeToString(payload)
+		require.Contains(t, encoded, "+")
+		require.Contains(t, encoded, "/")
+		standard := signedText(t, approver, signer.Approval, attest.PayloadType, payload, "", base64.StdEncoding)
+		// AND copies of foo whose payload and signature are written, one case each
+		standardPayload := base64.StdEncoding.EncodeToString(payload)
+		for name, testCase := range map[string]struct {
+			text    string
+			refusal string
+		}{
+			"in URL-safe base64": {signedText(t, approver, signer.Approval, attest.PayloadType, payload, "", base64.URLEncoding), ""},
+			"without padding":    {signedText(t, approver, signer.Approval, attest.PayloadType, payload, "", base64.RawStdEncoding), "padded"},
+			"with a line break": {strings.Replace(standard, `"payload":"`+standardPayload,
+				`"payload":"`+standardPayload[:4]+`\n`+standardPayload[4:], 1), "line break"},
+			"with a character outside base64": {strings.Replace(standard, `"payload":"`+standardPayload,
+				`"payload":"`+standardPayload[:4]+`*`+standardPayload[4:], 1), "padded"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN each is verified
+				envelope, err := attest.Parse([]byte(testCase.text))
+				if err == nil {
+					_, err = attest.VerifyApproval(envelope, load(t, data), publicKeys(approver))
+				}
 
-		// WHEN each is verified
-
-		// THEN only the URL-safe copy is accepted
+				// THEN only the URL-safe copy is accepted
+				if testCase.refusal == "" {
+					require.NoError(t, err)
+				} else {
+					require.ErrorContains(t, err, testCase.refusal)
+				}
+			})
+		}
 	})
 
 	t.Run("unknown envelope and Statement fields are ignored, and unknown predicate fields refused", func(t *testing.T) {
-		t.Skip("drafted: follows DSSE and in-toto on unknown fields, and refuses them in writ's predicates")
+		approver := newKey(t)
+		data := planBytes(t)
+		subject := subjectOf(hashOf(data))
+		predicate := `{"environment":"bar","reason":"baz"}`
+		// GIVEN an approval foo, signed with an extra field bar, one case each
+		for name, testCase := range map[string]struct {
+			envelope func() attest.Envelope
+			accepted bool
+		}{
+			"in the envelope": {func() attest.Envelope {
+				return signed(t, approver, signer.Approval, attest.PayloadType, approvalPayload(subject, predicate), `,"bar":1`)
+			}, true},
+			"in a signature": {func() attest.Envelope {
+				text := signedText(t, approver, signer.Approval, attest.PayloadType, approvalPayload(subject, predicate), "", base64.StdEncoding)
+				return parse(t, strings.Replace(text, `[{"keyid"`, `[{"bar":1,"keyid"`, 1))
+			}, true},
+			"in the Statement": {func() attest.Envelope {
+				payload := bytes.Replace(approvalPayload(subject, predicate), []byte(`{"_type"`), []byte(`{"bar":1,"_type"`), 1)
+				return signed(t, approver, signer.Approval, attest.PayloadType, payload, "")
+			}, true},
+			"in a subject": {func() attest.Envelope {
+				return signed(t, approver, signer.Approval, attest.PayloadType, approvalPayload(`{"bar":"qux","digest":{"sha256":"`+hashOf(data)+`"}}`, predicate), "")
+			}, true},
+			"in the predicate": {func() attest.Envelope {
+				return signed(t, approver, signer.Approval, attest.PayloadType, approvalPayload(subject, `{"bar":1,"environment":"bar","reason":"baz"}`), "")
+			}, false},
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN each is verified
+				_, err := attest.VerifyApproval(testCase.envelope(), load(t, data), publicKeys(approver))
 
-		// GIVEN an approval foo, signed with an extra field bar, one case each:
-		//   in the envelope (accepted), in a signature (accepted),
-		//   in the Statement (accepted), in a subject (accepted),
-		//   in the predicate
-
-		// WHEN each is verified
-
-		// THEN only the one with bar in its predicate is refused, naming bar
+				// THEN only the one with bar in its predicate is refused, naming bar
+				if testCase.accepted {
+					require.NoError(t, err)
+				} else {
+					require.ErrorContains(t, err, `"bar"`)
+				}
+			})
+		}
 	})
 
 	t.Run("a document holding a name twice is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses duplicate names")
+		approver := newKey(t)
+		data := planBytes(t)
+		subject := subjectOf(hashOf(data))
+		predicate := `{"environment":"bar","reason":"baz"}`
+		// GIVEN an approval foo, signed with the member reason written twice, one case each
+		for name, text := range map[string]string{
+			"in the envelope": signedText(t, approver, signer.Approval, attest.PayloadType, approvalPayload(subject, predicate), `,"payloadType":"application/vnd.in-toto+json"`, base64.StdEncoding),
+			"in the Statement": signedText(t, approver, signer.Approval, attest.PayloadType,
+				bytes.Replace(approvalPayload(subject, predicate), []byte(`{"_type"`), []byte(`{"predicateType":"https://writ.thec1oud.uk/attestation/approval/v1","_type"`), 1), "", base64.StdEncoding),
+			"in the predicate": signedText(t, approver, signer.Approval, attest.PayloadType, approvalPayload(subject, `{"environment":"bar","reason":"baz","reason":"qux"}`), "", base64.StdEncoding),
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN each is verified
+				envelope, err := attest.Parse([]byte(text))
+				if err == nil {
+					_, err = attest.VerifyApproval(envelope, load(t, data), publicKeys(approver))
+				}
 
-		// GIVEN an approval foo, signed with the member reason written twice, one case each:
-		//   in the envelope, in the Statement, in the predicate
-
-		// WHEN each is verified
-
-		// THEN it is refused
+				// THEN it is refused
+				require.ErrorContains(t, err, "duplicate")
+			})
+		}
 	})
 
 	t.Run("a Statement that is not in-toto v1 with one sha256 subject is refused", func(t *testing.T) {
-		t.Skip("drafted: accepts only Statement v1 with one sha256 subject")
+		approver := newKey(t)
+		// GIVEN an approval foo of plan bar, signed with, one case each
+		bar := planBytes(t)
+		hash := hashOf(bar)
+		predicate := `{"environment":"bar","reason":"baz"}`
+		for name, payload := range map[string][]byte{
+			"the type https://in-toto.io/Statement/v0.1": bytes.Replace(approvalPayload(subjectOf(hash), predicate), []byte("Statement/v1"), []byte("Statement/v0.1"), 1),
+			"two subjects": approvalPayload(subjectOf(hash)+","+subjectOf(hash), predicate),
+			"no subject":   approvalPayload("", predicate),
+			"a subject with a sha512 digest besides its sha256": approvalPayload(`{"digest":{"sha256":"`+hash+`","sha512":"`+strings.Repeat("0", 128)+`"}}`, predicate),
+			"a subject whose sha256 is in upper case":           approvalPayload(subjectOf(strings.ToUpper(hash)), predicate),
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN each is verified as an approval of bar
+				_, err := attest.VerifyApproval(signed(t, approver, signer.Approval, attest.PayloadType, payload, ""), load(t, bar), publicKeys(approver))
 
-		// GIVEN an approval foo of plan bar, signed with, one case each:
-		//   the type https://in-toto.io/Statement/v0.1,
-		//   two subjects, no subject,
-		//   a subject with a sha512 digest besides its sha256,
-		//   a subject whose sha256 is in upper case
-
-		// WHEN each is verified as an approval of bar
-
-		// THEN it is refused
+				// THEN it is refused
+				require.Error(t, err)
+			})
+		}
 	})
 }
 
@@ -295,51 +681,93 @@ func TestSigningRequests(t *testing.T) {
 	})
 }
 
+func breakGlassFields() attest.BreakGlassFields {
+	return attest.BreakGlassFields{
+		Artifact:    plan.DigestOf([]byte("foo")),
+		Environment: "baz",
+		Commit:      strings.Repeat("ba", 20),
+		Source:      plan.DigestOf([]byte("qux")),
+		Reason:      "quux",
+	}
+}
+
 func TestBreakingGlass(t *testing.T) {
 	t.Run("a break-glass statement names everything it vouches for", func(t *testing.T) {
-		t.Skip("drafted: a break-glass statement names all it vouches for")
-
 		// GIVEN an artifact foo built from the commit bar
 		// AND the environment baz, the source bundle qux and the reason quux
+		fields := breakGlassFields()
+		person := newKey(t)
 
 		// WHEN the break-glass statement for foo is signed
-		// envelope, err := attest.BreakGlass(ctx, fields, signer)
+		envelope, err := attest.BreakGlass(context.Background(), fields, person)
+		require.NoError(t, err)
 
 		// THEN its subject is foo's digest, computed in the test
+		statement, predicate := statementOf(t, envelope)
+		require.Equal(t, []any{map[string]any{"digest": map[string]any{"sha256": hashOf([]byte("foo"))}}}, statement["subject"])
 		// AND its predicate names bar, baz, qux's digest and quux
+		require.Equal(t, map[string]any{
+			"commit": strings.Repeat("ba", 20), "environment": "baz",
+			"source": "sha256:" + hashOf([]byte("qux")), "reason": "quux",
+		}, predicate)
 		// AND its predicate type is writ's break-glass type
+		require.Equal(t, "https://writ.thec1oud.uk/attestation/break-glass/v1", statement["predicateType"])
+		verified, err := attest.VerifyBreakGlass(envelope, fields.Artifact, publicKeys(person))
+		require.NoError(t, err)
+		require.Equal(t, fields, verified.BreakGlassFields)
 	})
 
 	t.Run("a break-glass statement without a reason is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a break-glass statement without a reason")
-
 		// GIVEN an artifact foo
+		fields := breakGlassFields()
+		fields.Reason = ""
+		person := &counting{Signer: newKey(t)}
 
 		// WHEN its break-glass statement is signed with an empty reason
+		_, err := attest.BreakGlass(context.Background(), fields, person)
 
 		// THEN it is refused
+		require.ErrorContains(t, err, "reason")
 		// AND nothing is signed
+		require.Zero(t, person.count)
 	})
 
 	t.Run("a break-glass statement's digest is its payload's, whatever its envelope", func(t *testing.T) {
-		t.Skip("drafted: names a break-glass statement by its payload's digest")
-
 		// GIVEN a break-glass statement foo
+		fields := breakGlassFields()
+		person := newKey(t)
+		foo, err := attest.BreakGlass(context.Background(), fields, person)
+		require.NoError(t, err)
+		payload := payloadOf(t, foo)
 		// AND a copy of foo in URL-safe base64, with an extra envelope field
+		copiedText := signedText(t, person, signer.BreakGlass, attest.PayloadType, payload, `,"bar":1`, base64.URLEncoding)
+		require.NotEqual(t, string(foo.Bytes()), copiedText)
+		copied := parse(t, copiedText)
 
 		// WHEN both are verified
+		for _, envelope := range []attest.Envelope{foo, copied} {
+			verified, err := attest.VerifyBreakGlass(envelope, fields.Artifact, publicKeys(person))
+			require.NoError(t, err)
 
-		// THEN both report the SHA-256 of foo's payload, computed in the test
+			// THEN both report the SHA-256 of foo's payload, computed in the test
+			require.Equal(t, plan.Digest("sha256:"+hashOf(payload)), verified.Digest)
+		}
 	})
 
 	t.Run("a break-glass statement is accepted only for the artifact it names", func(t *testing.T) {
-		t.Skip("drafted: accepts a break-glass statement only for its artifact")
-
 		// GIVEN a break-glass statement foo for the artifact bar
+		fields := breakGlassFields()
+		person := newKey(t)
+		foo, err := attest.BreakGlass(context.Background(), fields, person)
+		require.NoError(t, err)
 		// AND another artifact baz
+		baz := plan.DigestOf([]byte("baz"))
 
 		// WHEN foo is verified for baz
+		_, err = attest.VerifyBreakGlass(foo, baz, publicKeys(person))
 
 		// THEN it is refused, naming both digests
+		require.ErrorContains(t, err, string(fields.Artifact))
+		require.ErrorContains(t, err, string(baz))
 	})
 }
