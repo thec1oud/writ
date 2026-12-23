@@ -143,6 +143,9 @@ type Check struct {
 	TCP *TCPCheck `json:"tcp,omitzero"`
 	// Command runs an argument list and expects it to exit 0.
 	Command []Argument `json:"command,omitzero"`
+	// Profile is the access profile a service's health command runs under.
+	// A step's check runs under the step's own profile and names none.
+	Profile string `json:"profile,omitzero"`
 	// Interval is how long to wait between attempts; 2s when not given.
 	Interval Duration `json:"interval,omitzero"`
 	// Timeout is how long to keep trying.

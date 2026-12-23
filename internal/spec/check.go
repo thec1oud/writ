@@ -188,6 +188,7 @@ func (c *checker) services() {
 		}
 		c.secretUses(joinPath(at, "secrets"), service.Secrets, nil)
 		c.check(joinPath(at, "health"), service.Health, true)
+		c.healthProfile(joinPath(at, "health"), service.Health)
 		c.edges(at, service.Before, service.After)
 	}
 }
@@ -231,10 +232,12 @@ func (c *checker) steps() {
 		}
 		c.secretUses(joinPath(at, "secrets"), step.Secrets, step.Env)
 		c.check(joinPath(at, "check"), step.Check, named)
+		c.noProfile(joinPath(at, "check"), step.Check)
 		c.positive(joinPath(at, "timeout"), step.Timeout)
 		if !step.Undo.None {
 			c.command(joinPath(joinPath(at, "undo"), "run"), step.Undo.Run, named)
 			c.check(joinPath(joinPath(at, "undo"), "check"), step.Undo.Check, named)
+			c.noProfile(joinPath(joinPath(at, "undo"), "check"), step.Undo.Check)
 		}
 		c.edges(at, step.Before, step.After)
 	}
@@ -329,7 +332,7 @@ func (c *checker) secretUses(at string, uses map[string]SecretUse, env map[strin
 		}
 		if use.File != "" {
 			forms++
-			if path.IsAbs(use.File) || path.Clean(use.File) != use.File || strings.HasPrefix(use.File, "../") || use.File == ".." {
+			if path.IsAbs(use.File) || path.Clean(use.File) != use.File || strings.HasPrefix(use.File, "../") || use.File == ".." || use.File == "." {
 				c.add(joinPath(useAt, "file"), "a path inside the service's secret directory, relative and clean")
 			}
 		}
@@ -403,6 +406,34 @@ func (c *checker) references(at string, fields jsontext.Value) {
 		}
 	}
 	walk(at, tree)
+}
+
+// healthProfile checks the profile of a service's health check: a command
+// names the profile it runs under, since a health check is a built-in kind
+// and its command would otherwise run as the built-in profile, which may
+// write releases (ADR 0060); an HTTP or TCP check, which runs no user code,
+// names none.
+func (c *checker) healthProfile(at string, check Check) {
+	at = joinPath(at, "profile")
+	switch {
+	case check.Command == nil && check.Profile != "":
+		c.add(at, "only a command check runs under a profile")
+	case check.Command == nil:
+	case check.Profile == "":
+		c.add(at, "missing; a health command names the profile it runs under")
+	case check.Profile == BuiltInProfile:
+		c.add(at, "the built-in profile is for built-in steps only")
+	default:
+		c.name(at, check.Profile)
+	}
+}
+
+// noProfile refuses a profile on a step's check or undo check, which run
+// under the step's own profile (ADR 0060).
+func (c *checker) noProfile(at string, check Check) {
+	if check.Profile != "" {
+		c.add(joinPath(at, "profile"), "a step's check runs under the step's own profile")
+	}
 }
 
 // check checks one health check or step check: exactly one way of checking.

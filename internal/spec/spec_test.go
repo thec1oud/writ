@@ -1,6 +1,8 @@
 package spec_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -92,6 +94,23 @@ func requireRefused(t *testing.T, err error, path, reason string) {
 }
 
 func TestDecoding(t *testing.T) {
+	t.Run("a decoded spec is named by the SHA-256 of the bytes it was read from", func(t *testing.T) {
+		// GIVEN a valid spec foo, and the same spec with one byte of whitespace more
+		document := text(t, valid())
+
+		// WHEN both are decoded
+		decoded, err := decode(t, document, spec.Options{})
+		require.NoError(t, err)
+		padded, err := decode(t, document+"\n", spec.Options{})
+		require.NoError(t, err)
+
+		// THEN foo's digest is the SHA-256 of its bytes, computed here
+		sum := sha256.Sum256([]byte(document))
+		require.Equal(t, "sha256:"+hex.EncodeToString(sum[:]), decoded.Digest())
+		// AND the two digests differ, though the specs say the same
+		require.NotEqual(t, decoded.Digest(), padded.Digest())
+	})
+
 	t.Run("a spec that breaks no rule is decoded", func(t *testing.T) {
 		// GIVEN a valid spec foo, with the service bar and the step qux
 		document := text(t, valid())
@@ -672,6 +691,7 @@ func TestReferences(t *testing.T) {
 			"as the file ../bar":                  {map[string]any{"file": "../bar"}, "file"},
 			"as the file /bar":                    {map[string]any{"file": "/bar"}, "file"},
 			"as the file bar/../baz":              {map[string]any{"file": "bar/../baz"}, "file"},
+			"as the file .":                       {map[string]any{"file": "."}, "file"},
 			"as the environment variable 1BAR":    {map[string]any{"env": "1BAR"}, "env"},
 			"as the environment variable BAR=BAZ": {map[string]any{"env": "BAR=BAZ"}, "env"},
 		} {
@@ -904,6 +924,57 @@ func TestChecks(t *testing.T) {
 
 		// THEN it is refused, naming the reference's path
 		requireRefused(t, err, "artifacts.foo.with.baz[0]", "names an input")
+	})
+
+	t.Run("a health command names the profile it runs under, and no other check names one", func(t *testing.T) {
+		command := map[string]any{"command": []any{"bin/bar", "health"}, "timeout": "30s"}
+		withProfile := func(check map[string]any, profile string) map[string]any {
+			changed := map[string]any{}
+			for key, value := range check {
+				changed[key] = value
+			}
+			changed["profile"] = profile
+			return changed
+		}
+		http := map[string]any{"http": map[string]any{"url": "http://foo.invalid/", "status": 200}, "timeout": "30s"}
+		// GIVEN, one case each
+		for name, testCase := range map[string]struct {
+			path   string
+			check  map[string]any
+			reason string
+		}{
+			"a health command with no profile":    {"services.bar.health", command, "missing"},
+			"a health command naming builtin":     {"services.bar.health", withProfile(command, spec.BuiltInProfile), "built-in steps only"},
+			"a health command naming a bad name":  {"services.bar.health", withProfile(command, "Corge"), "a name is"},
+			"an HTTP health check with a profile": {"services.bar.health", withProfile(http, "corge"), "only a command"},
+			"a step's check with a profile":       {"steps.qux.check", withProfile(command, "corge"), "the step's own profile"},
+			"a step's undo check with a profile":  {"steps.qux.undo.check", withProfile(command, "corge"), "the step's own profile"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				document := valid()
+				switch testCase.path {
+				case "services.bar.health":
+					at(document, "services.bar")["health"] = testCase.check
+				case "steps.qux.check":
+					at(document, "steps.qux")["check"] = testCase.check
+				case "steps.qux.undo.check":
+					at(document, "steps.qux")["undo"] = map[string]any{"run": []any{"bin/qux", "down"}, "check": testCase.check}
+				}
+
+				// WHEN the spec is decoded
+				_, err := decode(t, text(t, document), spec.Options{})
+
+				// THEN it is refused, naming the check's profile
+				requireRefused(t, err, testCase.path+".profile", testCase.reason)
+			})
+		}
+
+		// AND a health command naming the profile corge is accepted
+		document := valid()
+		at(document, "services.bar")["health"] = withProfile(command, "corge")
+		decoded, err := decode(t, text(t, document), spec.Options{})
+		require.NoError(t, err)
+		require.Equal(t, "corge", decoded.Services["bar"].Health.Profile)
 	})
 
 	t.Run("an exec step cannot name the built-in profile", func(t *testing.T) {

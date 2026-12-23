@@ -2,7 +2,9 @@ package spec
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -71,11 +73,18 @@ func problem(path, reason string) error {
 	return &Error{Problems: []Problem{{Path: path, Reason: reason}}}
 }
 
-// Decoded is a decoded spec and the directory its relative paths resolve
-// against.
+// Decoded is a decoded spec, the directory its relative paths resolve
+// against, and the digest of the bytes it was read from.
 type Decoded struct {
 	*Spec
 	directory string
+	digest    [sha256.Size]byte
+}
+
+// Digest names the spec by the SHA-256 of the bytes it was decoded from,
+// written sha256:<hex>, as a plan records it (ADR 0058).
+func (decoded Decoded) Digest() string {
+	return "sha256:" + hex.EncodeToString(decoded.digest[:])
 }
 
 // ResolvePath returns path resolved against the spec's own directory, never
@@ -144,7 +153,7 @@ func Decode(reader io.Reader, options Options) (Decoded, error) {
 	if err := check(&spec, options.Fragments); err != nil {
 		return Decoded{}, err
 	}
-	return Decoded{Spec: &spec, directory: options.Directory}, nil
+	return Decoded{Spec: &spec, directory: options.Directory, digest: sha256.Sum256(document)}, nil
 }
 
 // refuseLoading refuses every URL a schema refers to.
