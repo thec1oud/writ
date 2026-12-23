@@ -242,6 +242,36 @@ func TestDecoding(t *testing.T) {
 		// AND bar is not silently ignored
 		requireRefused(t, err, "(spec)", "more than one document")
 	})
+
+	t.Run("a document that is not YAML is refused by line, and the error never quotes it", func(t *testing.T) {
+		// GIVEN each spec foo that the YAML parser refuses, one case each, with
+		// the one problem it is refused with and the text of foo the error
+		// must not hold
+		for name, testCase := range map[string]struct{ document, reason, withheld string }{
+			"an unknown escape":                   {"writ: 1\napplication: \"bar\\q\"\n", "not YAML: line 2: found unknown escape character", "bar"},
+			"an unclosed flow sequence":           {"writ: 1\napplication: [bar\n", "not YAML: line 3: did not find expected ',' or ']'", "bar"},
+			"an alias to no anchor":               {"writ: 1\napplication: *bar\n", "line 2: aliases are not allowed", "bar"},
+			"a tag with a character YAML refuses": {"writ: 1\napplication: !bar^baz qux\n", "not YAML: line 2", "^"},
+			"a byte that is not UTF-8":            {"writ: 1\napplication: bar\xff\n", "not YAML: invalid leading UTF-8 octet", "255"},
+			"a control character":                 {"writ: 1\napplication: bar\x01\n", "not YAML: control characters are not allowed", "value"},
+			"flow collections too deep":           {"writ: 1\napplication: " + strings.Repeat("[", 10001) + "\n", "not YAML: line 2: exceeded max depth of 10000", "[["},
+			"a block scalar indented by zero":     {"writ: 1\napplication: |0\n  bar\n", "not YAML: line 2: found an indentation indicator equal to 0", "bar"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN foo is decoded
+				_, err := decode(t, testCase.document, spec.Options{})
+
+				// THEN it is refused with that one problem, naming the line
+				// where the parser gives one
+				var refusal *spec.Error
+				require.ErrorAs(t, err, &refusal)
+				require.Equal(t, []spec.Problem{{Path: "(spec)", Reason: testCase.reason}}, refusal.Problems)
+
+				// AND no text of foo appears in the error
+				require.NotContains(t, err.Error(), testCase.withheld)
+			})
+		}
+	})
 }
 
 type countingReader struct {
