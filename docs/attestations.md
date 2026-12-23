@@ -51,8 +51,13 @@ written in canonical JSON (RFC 8785):
 - Only Statement v1 is accepted.
 - There is exactly one subject, and its digest is exactly one SHA-256, in
   lowercase hex. Its other fields are ignored.
+- The payload type is `application/vnd.in-toto+json`. in-toto's
+  predicate-specific form, `application/vnd.in-toto.<predicate>+json`, is not
+  read.
 - Fields of the Statement that it does not define are ignored, as in-toto
   requires. **The predicates below refuse any field they do not define.**
+- A Statement with no `predicate` is read as one whose predicate is `{}`, as
+  in-toto says. A predicate that is `null` or not an object is refused.
 - No predicate holds a time stated by its signer. When a time matters, it is
   the time a host recorded
   ([ADR 0040](adr/0040-a-signatures-time-comes-from-an-observer.md)).
@@ -118,8 +123,9 @@ Accepted keys are the plain keys OpenSSH 9.6 accepts by default:
 - RSA keys of at least 2048 bits, signing as `rsa-sha2-512` or
   `rsa-sha2-256`.
 
-Certificates, DSA, `ssh-rsa` (SHA-1), `webauthn-sk-ecdsa-sha2-nistp256` and
-hybrid ML-DSA keys are refused.
+Certificates, DSA and hybrid ML-DSA keys are refused, and so are signatures
+made as `ssh-rsa` (SHA-1), as `webauthn-sk-ecdsa-sha2-nistp256@openssh.com`,
+or as any algorithm other than the key's own.
 
 A FIDO2 signature is refused unless the person touched the key. Whether they
 also gave a PIN is reported to policy, and break-glass requires it. To make a

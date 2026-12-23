@@ -23,7 +23,9 @@ Checked on 2026-12-24, at the versions named:
   media type or a URI.
 - **in-toto attestation v1** (spec v1.2.0): DSSE envelopes of Statements MUST
   allow several signatures; the payload type of a Statement is
-  `application/vnd.in-toto+json`; consumers MUST ignore unrecognized fields
+  `application/vnd.in-toto+json` or a predicate's own
+  `application/vnd.in-toto.<predicate>+json`; an unset predicate "is treated
+  the same as set-but-empty"; consumers MUST ignore unrecognized fields
   "unless otherwise noted in the predicate specification"; a TypeURI SHOULD
   include a version and SHOULD resolve to a description, but MAY not; subjects
   are matched by digest alone, in lowercase hex.
@@ -102,9 +104,12 @@ signatures (SSHSIG) made through `golang.org/x/crypto` and verified with
 
 - writ's own structs, decoded with `encoding/json/v2` and written in canonical
   form (ADR 0054). Only Statement v1 is accepted, with exactly one subject
-  whose digest is exactly `{"sha256": <64 lowercase hex digits>}`.
+  whose digest is exactly `{"sha256": <64 lowercase hex digits>}`, under the
+  payload type `application/vnd.in-toto+json`, which is the one writ writes;
+  the predicate-specific form is not read.
 - writ's predicates refuse unknown fields; each predicate's specification says
-  so, as in-toto allows.
+  so, as in-toto allows. An unset predicate is read as an empty one, as
+  in-toto says; a predicate that is null or not an object is refused.
 - No statement carries a time stated by its signer (ADR 0040).
 - **Approval** (subject: the plan hash): the environment, taken from the plan
   itself; the reason, never empty or blank; optionally the run it allows, a name as
@@ -143,10 +148,12 @@ signatures (SSHSIG) made through `golang.org/x/crypto` and verified with
   sk-ecdsa-sha2-nistp256, and RSA signing as rsa-sha2-512 or rsa-sha2-256.
   **RSA keys must have at least 2048 bits**, as NIST SP 800-131A Rev. 2
   requires, though OpenSSH accepts 1024. writ signs RSA as rsa-sha2-512.
-- Refused: ssh-rsa (SHA-1) and DSA, which OpenSSH 9.6 no longer accepts by
-  default; webauthn-sk, which browsers make and SSHSIG signing does not;
-  hybrid ML-DSA keys, which OpenSSH 9.6 does not know; and certificates, until
-  the milestone that brings an SSH certificate authority (ADR 0031).
+- Refused keys: DSA, which OpenSSH 9.6 no longer accepts by default; hybrid
+  ML-DSA keys, which OpenSSH 9.6 does not know; and certificates, until the
+  milestone that brings an SSH certificate authority (ADR 0031).
+- Refused signature algorithms: ssh-rsa (SHA-1), which OpenSSH 9.6 no longer
+  accepts by default; webauthn-sk-ecdsa-sha2-nistp256, which browsers make
+  and SSHSIG signing does not; and any algorithm other than the key's own.
 - A verified signature reports its key's fingerprint, whether the key is
   hardware-backed (a FIDO2 key type), and, for FIDO2 keys, whether the person
   touched the key and gave a PIN. A signature without a touch is refused. A
