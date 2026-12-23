@@ -136,9 +136,12 @@ func pointerToPath(pointer string) string {
 	return path
 }
 
-// member adds one segment to a path: a writ field name as .name, anything
-// else, such as an id, a key or an index, as [segment], quoted if it holds
-// anything but printable ASCII other than [ and ].
+// Member adds one segment to a path as every problem of a plan names its
+// place: a writ field name as .name, anything else, such as an id, a key or
+// an index, as [segment], quoted if it holds anything but printable ASCII
+// other than [ and ]. The planner and the renderer name places the same way.
+func Member(path, segment string) string { return member(path, segment) }
+
 func member(path, segment string) string {
 	if isField(segment) {
 		if path == "" {

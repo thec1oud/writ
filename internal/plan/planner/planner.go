@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -72,6 +73,9 @@ type Request struct {
 	// Secrets are the versions the stores resolved, by secret: exactly those
 	// Needed names.
 	Secrets map[string]string
+	// Run names the steps and services the plan is asked to run, as
+	// writ plan --run gives them (ADR 0060).
+	Run []string
 	// Reports are what each target of the environment reports, one each, in
 	// any order.
 	Reports []plan.Report
@@ -127,8 +131,9 @@ func Needed(decoded spec.Decoded, environment string) (Needs, error) {
 }
 
 // Make makes a plan from request, or returns every reason it cannot, or
-// ErrNothingToChange. It reads nothing but request: the same request makes
-// the same bytes, whatever order the reports came in (ADR 0058).
+// ErrNothingToChange when nothing would change and nothing was asked to run.
+// It reads nothing but request: the same request makes the same bytes,
+// whatever order the reports came in (ADR 0058).
 func Make(request Request) (plan.Stored, error) {
 	planning := &planning{request: request, spec: request.Spec.Spec, environmentName: request.Environment}
 	if !planning.findEnvironment() {
@@ -141,6 +146,7 @@ func Make(request Request) (plan.Stored, error) {
 	planning.resolveRunners()
 	planning.checkProfiles()
 	planning.checkEdgeTargets()
+	planning.checkRequests()
 	made, expires := planning.expiry()
 	if len(planning.problems) > 0 {
 		return plan.Stored{}, planning.failure()
@@ -204,7 +210,7 @@ func (p *planning) resolveInputs() {
 func (p *planning) readReports() {
 	p.reports = map[string]plan.Report{}
 	for _, report := range p.request.Reports {
-		at := "reports[" + quote(report.Target) + "]"
+		at := plan.Member("reports", report.Target)
 		if _, known := p.environment.Targets[report.Target]; !known {
 			p.add(at, "reports for a target environment "+p.environmentName+" does not name")
 			continue
@@ -215,14 +221,14 @@ func (p *planning) readReports() {
 		}
 		for _, service := range sortedKeys(report.Services) {
 			if runs := report.Services[service].Runs; runs != "" && !runs.Valid() {
-				p.add(at+".services."+quote(service)+".runs", "not a digest")
+				p.add(plan.Member(plan.Member(plan.Member(at, "services"), service), "runs"), "not a digest")
 			}
 		}
 		p.reports[report.Target] = report
 	}
 	for _, target := range sortedKeys(p.environment.Targets) {
 		if _, reported := p.reports[target]; !reported {
-			p.add("reports["+target+"]", "missing; every target of the environment reports before planning")
+			p.add(plan.Member("reports", target), "missing; every target of the environment reports before planning")
 		}
 	}
 }
@@ -230,7 +236,7 @@ func (p *planning) readReports() {
 func (p *planning) checkResolutions() {
 	artifacts, secrets := p.needed()
 	for _, name := range sortedKeys(p.request.Artifacts) {
-		at := "artifacts." + quote(name)
+		at := plan.Member("artifacts", name)
 		resolved := p.request.Artifacts[name]
 		switch {
 		case !artifacts[name]:
@@ -247,11 +253,11 @@ func (p *planning) checkResolutions() {
 	}
 	for _, name := range sortedKeys(artifacts) {
 		if _, given := p.request.Artifacts[name]; !given {
-			p.add("artifacts."+name, "needs a digest for environment "+p.environmentName+"; none was given")
+			p.add(plan.Member("artifacts", name), "needs a digest for environment "+p.environmentName+"; none was given")
 		}
 	}
 	for _, name := range sortedKeys(p.request.Secrets) {
-		at := "secrets." + quote(name)
+		at := plan.Member("secrets", name)
 		switch {
 		case !secrets[name]:
 			p.add(at, "a version was given, but nothing in environment "+p.environmentName+" receives this secret")
@@ -265,8 +271,32 @@ func (p *planning) checkResolutions() {
 			continue
 		}
 		if _, given := p.request.Secrets[name]; !given {
-			p.add("secrets."+name, "needs the version its store resolves; none was given")
+			p.add(plan.Member("secrets", name), "needs the version its store resolves; none was given")
 		}
+	}
+}
+
+// checkRequests checks the nodes the plan is asked to run: each a step or a
+// service that runs in the environment, named once. One built-in step is
+// never asked for alone, since an activation is done only when its check
+// passes, in its batches (ADR 0060).
+func (p *planning) checkRequests() {
+	p.requested = map[string]bool{}
+	for index, name := range p.request.Run {
+		at := plan.Member("run", strconv.Itoa(index))
+		step, isStep := p.spec.Steps[name]
+		switch {
+		case strings.Contains(name, ":"):
+			p.add(at, "names one built-in step of a service; ask for the whole service, whose activation is done only when its check passes")
+		case p.requested[name]:
+			p.add(at, "names "+quote(name)+" a second time")
+		case p.isService(name) && len(p.serviceTargets[name]) == 0,
+			isStep && step.Scope == "target" && len(p.stepTargets[name]) == 0:
+			p.add(at, "names "+name+", which runs on no target of environment "+p.environmentName)
+		case !p.isService(name) && !isStep:
+			p.add(at, "names "+quote(name)+", which is no step or service of the spec")
+		}
+		p.requested[name] = true
 	}
 }
 

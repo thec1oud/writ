@@ -80,8 +80,9 @@ func fixture() plan.Plan {
 			"garply": {Address: "garply.invalid", Port: 2222, Roles: []string{"jobs"}},
 			"plugh":  {Address: "plugh.invalid", Port: 22, Roles: []string{}},
 		},
-		Rollout: plan.Rollout{Batches: [][]string{{"corge"}, {"grault"}}, Pause: plan.Duration(30 * time.Second)},
-		Steps:   steps,
+		Rollout:   plan.Rollout{Batches: [][]string{{"corge"}, {"grault"}}, Pause: plan.Duration(30 * time.Second)},
+		Requested: []string{},
+		Steps:     steps,
 	}
 }
 
@@ -213,6 +214,7 @@ func TestHashing(t *testing.T) {
 			"a secret's version": func(value *plan.Plan) {
 				value.Secrets["fred"] = plan.Secret{Store: "sops", Source: value.Secrets["fred"].Source, Version: "2"}
 			},
+			"the nodes asked to run": func(value *plan.Plan) { value.Requested = []string{"quux"} },
 		} {
 			t.Run(name, func(t *testing.T) {
 				changed := fixture()
@@ -454,6 +456,20 @@ func TestLoading(t *testing.T) {
 			"a port that is not one": {func(document map[string]any) {
 				document["targets"].(map[string]any)["plugh"].(map[string]any)["port"] = 0
 			}, "targets.plugh.port", "from 1 to 65535"},
+			"requests out of order": {func(document map[string]any) {
+				document["requested"] = []any{"qux", "quux"}
+			}, "requested", "sorted"},
+			"a credential for a service activated by reload": {func(document map[string]any) {
+				step := stepOf(document, "corge.qux.activate")
+				step["activate"] = "reload"
+				step["secrets"] = []any{map[string]any{"secret": "fred", "form": "credential", "name": "fred", "at_rest": "plain"}}
+			}, "steps[corge.qux.activate].secrets[0]", "only as files"},
+			"a secret for a service activated by none": {func(document map[string]any) {
+				step := stepOf(document, "corge.qux.activate")
+				step["activate"] = "none"
+				delete(step, "units")
+				step["secrets"] = []any{map[string]any{"secret": "fred", "form": "file", "name": "fred"}}
+			}, "steps[corge.qux.activate].secrets[0]", "runs no process"},
 			"a name outside the grammar": {func(document map[string]any) {
 				document["inputs"] = map[string]any{"Xyzzy": "thud"}
 			}, "inputs[Xyzzy]", "a name is"},
@@ -487,14 +503,16 @@ func TestLoading(t *testing.T) {
 	})
 
 	t.Run("a plan naming a request it holds no step of is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a requested node with no step in the plan")
-
 		// GIVEN a plan foo naming bar as requested
+		foo := store(t, fixture())
 		// AND no step of foo is bar or one of bar's
+		bar := "bar"
 
 		// WHEN foo is loaded
+		_, err := plan.Load(edit(t, foo, func(document map[string]any) { document["requested"] = []any{bar} }))
 
 		// THEN it is refused, naming the request
+		requireRefused(t, err, "requested[0]", "no step of the plan")
 	})
 }
 

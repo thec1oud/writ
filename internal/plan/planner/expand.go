@@ -36,10 +36,12 @@ type planning struct {
 	// steps are the plan's steps, by id, as they are made.
 	steps map[string]*plan.Step
 	// deployed says, for each service and target, whether the plan deploys
-	// a new release there; refreshed whether it delivers changed secrets
-	// alone.
-	deployed  map[string]map[string]bool
-	refreshed map[string]map[string]bool
+	// a new release there; reactivated whether it activates the service
+	// again with its release unchanged, for changed secrets or on request.
+	deployed    map[string]map[string]bool
+	reactivated map[string]map[string]bool
+	// requested are the nodes the plan was asked to run.
+	requested map[string]bool
 	// origins names, for each pair of steps, the spec edges that order them.
 	origins map[[2]string][]string
 }
@@ -180,22 +182,22 @@ func (p *planning) checkEdgeTargets() {
 // expand makes the steps each service and step needs on each target.
 func (p *planning) expand() {
 	p.steps, p.origins = map[string]*plan.Step{}, map[[2]string][]string{}
-	p.deployed, p.refreshed = map[string]map[string]bool{}, map[string]map[string]bool{}
+	p.deployed, p.reactivated = map[string]map[string]bool{}, map[string]map[string]bool{}
 	for _, name := range sortedKeys(p.spec.Services) {
-		p.deployed[name], p.refreshed[name] = map[string]bool{}, map[string]bool{}
+		p.deployed[name], p.reactivated[name] = map[string]bool{}, map[string]bool{}
 		for _, target := range p.serviceTargets[name] {
 			p.expandService(name, target)
 		}
 	}
 	for _, name := range sortedKeys(p.spec.Steps) {
 		if p.spec.Steps[name].Scope == "release" {
-			if p.ties(name, func(service string) bool { return len(p.deployedOn(service)) > 0 }) {
+			if p.requested[name] || p.ties(name, func(service string) bool { return len(p.deployedOn(service)) > 0 }) {
 				p.expandStep(name, p.runner[name])
 			}
 			continue
 		}
 		for _, target := range p.stepTargets[name] {
-			if p.ties(name, func(service string) bool { return p.deployed[service][target] }) {
+			if p.requested[name] || p.ties(name, func(service string) bool { return p.deployed[service][target] }) {
 				p.expandStep(name, target)
 			}
 		}
@@ -285,15 +287,16 @@ func serviceID(target, service string, kind plan.Kind) string {
 }
 
 // expandService makes a service's steps on one target: all five for a new
-// release, activate and check for changed secrets alone, none otherwise.
+// release, activate and check for changed secrets or on request, and none
+// otherwise.
 func (p *planning) expandService(name, target string) {
 	service := p.spec.Services[name]
 	report := p.reports[target].Services[name]
 	digest := p.request.Artifacts[service.Artifact].Digest
 	deliveries := p.deliveries(service.Secrets, target)
 	p.deployed[name][target] = report.Runs != digest
-	p.refreshed[name][target] = !p.deployed[name][target] && !p.sameDeliveriesFor(report.Delivered, deliveries)
-	if !p.deployed[name][target] && !p.refreshed[name][target] {
+	p.reactivated[name][target] = !p.deployed[name][target] && (p.requested[name] || !p.sameDeliveriesFor(report.Delivered, deliveries))
+	if !p.deployed[name][target] && !p.reactivated[name][target] {
 		return
 	}
 	health := p.check(service.Health, service.Health.Profile)
@@ -415,18 +418,19 @@ func sortedSet(items []string) []string {
 }
 
 // earliest returns the step an end begins with on a target, as the later
-// side of an edge: a step's own node; for a whole service, its first
-// built-in step there, receive for a new release and activate for secrets
-// alone (ADR 0060); for a service's built-in step, that step.
+// side of an edge: a step's own node; for a whole service, its switch, or
+// its activate where it has no switch, since its receive and install belong
+// to its release, which every service of the artifact shares (ADR 0060); for
+// a service's built-in step, that step.
 func (p *planning) earliest(at end, target string) (string, bool) {
 	if !p.isService(at.node) {
 		return p.stepNode(at.node, target)
 	}
 	if at.kind == "" {
 		if p.deployed[at.node][target] {
-			return p.serviceStep(at.node, plan.Receive, target)
+			return serviceID(target, at.node, plan.Switch), true
 		}
-		if p.refreshed[at.node][target] {
+		if p.reactivated[at.node][target] {
 			return serviceID(target, at.node, plan.Activate), true
 		}
 		return "", false
@@ -508,6 +512,7 @@ func (p *planning) assemble(made, expires time.Time) plan.Plan {
 		Spec: plan.Digest(p.request.Spec.Digest()), MadeAt: plan.Time{Time: made}, ExpiresAt: plan.Time{Time: expires},
 		Inputs: map[string]string(p.values), Artifacts: map[string]plan.Artifact{}, Secrets: map[string]plan.Secret{},
 		Targets: map[string]plan.Target{}, Steps: map[string]plan.Step{},
+		Requested: sortedKeys(p.requested),
 	}
 	if built.Inputs == nil {
 		built.Inputs = map[string]string{}

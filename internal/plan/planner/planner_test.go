@@ -484,43 +484,78 @@ func TestPlanning(t *testing.T) {
 	})
 
 	t.Run("a step asked for is planned though no release changes", func(t *testing.T) {
-		t.Skip("drafted: plans a requested step when nothing else changes")
-
 		// GIVEN the service foo on target bar, which already runs foo's release
+		source := newSpec()
+		source.service("foo", "foo", "web")
+		source.environment("env", map[string][]string{"bar": {"web"}})
 		// AND the release step baz, running in its own artifact qux's release on bar
+		source.section("artifacts")["qux"] = map[string]any{}
+		step := source.releaseStep("baz", map[string]any{"target": "bar"})
+		step["artifact"], step["run"] = "qux", []any{"bin/baz"}
+		request := requestFor(t, source, "env")
+		reportRuns(&request, "bar", "foo", request.Artifacts["foo"].Digest)
 
 		// WHEN a plan asked to run baz is made
+		request.Run = []string{"baz"}
+		built := planOf(t, request)
 
 		// THEN it holds baz, after qux's receive and install on bar
+		require.Equal(t, []string{"bar.qux.install", "bar.qux.receive", "baz"}, ids(built))
+		require.Equal(t, []string{"bar.qux.install"}, built.Steps["baz"].After)
 		// AND names baz as requested
+		require.Equal(t, []string{"baz"}, built.Requested)
 		// AND holds no step of foo
+		require.NotContains(t, built.Artifacts, "foo")
 	})
 
 	t.Run("a service asked for is activated and checked again on each of its targets", func(t *testing.T) {
-		t.Skip("drafted: plans a rolling activation of a requested service")
-
 		// GIVEN the service foo on targets bar and baz, both already running its release
+		source := newSpec()
+		source.service("foo", "foo", "web")
+		source.environment("env", map[string][]string{"bar": {"web"}, "baz": {"web"}})
 		// AND the target step qux after foo:activate
+		source.targetStep("qux", "web")["after"] = []any{"foo:activate"}
+		request := requestFor(t, source, "env")
+		current := request.Artifacts["foo"].Digest
+		reportRuns(&request, "bar", "foo", current)
+		reportRuns(&request, "baz", "foo", current)
 
 		// WHEN a plan asked to run foo is made
+		request.Run = []string{"foo"}
+		built := planOf(t, request)
 
 		// THEN bar and baz each have foo's activate and check, and nothing else of foo
-		// AND both assert that foo runs the release it runs
 		// AND qux is not planned, since no release changed
+		require.Equal(t, []string{"bar.foo.activate", "bar.foo.check", "baz.foo.activate", "baz.foo.check"}, ids(built))
+		require.Equal(t, [][]string{{"bar"}, {"baz"}}, built.Rollout.Batches)
+		// AND both assert that foo runs the release it runs
+		for _, id := range ids(built) {
+			require.Equal(t, []plan.Assertion{{Service: "foo", Runs: &current}}, built.Steps[id].Precondition, id)
+		}
 	})
 
 	t.Run("a name asked for that is no step or service in the environment is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses a request for a node the environment does not run")
-
 		// GIVEN the environment foo, whose targets have none of the roles of the service bar
+		source := newSpec()
+		source.service("svc", "svc", "web")
+		source.service("bar", "bar", "db")
+		source.environment("foo", map[string][]string{"tgt": {"web"}})
 		// AND, one case each, a plan for foo asked to run
 		//   baz, which the spec does not name,
 		//   bar, which runs on no target of foo,
 		//   bar:activate, a built-in step
+		for name, reason := range map[string]string{"baz": "no step or service", "bar": "runs on no target", "bar:activate": "one built-in step"} {
+			t.Run(name, func(t *testing.T) {
+				request := requestFor(t, source, "foo")
+				request.Run = []string{name}
 
-		// WHEN the plan is made
+				// WHEN the plan is made
+				_, err := planner.Make(request)
 
-		// THEN it is refused, naming the request
+				// THEN it is refused, naming the request
+				requireRefused(t, err, "run[0]", reason)
+			})
+		}
 	})
 }
 
@@ -576,11 +611,13 @@ func TestGraph(t *testing.T) {
 		// WHEN the plan is made
 		built := planOf(t, requestFor(t, source, "env"))
 
-		// THEN on baz, foo's receive comes after bar's check
+		// THEN on baz, foo's switch comes after bar's check
 		// AND likewise on qux, independently of baz
 		for _, target := range []string{"baz", "qux"} {
-			require.Equal(t, []string{target + ".bar.check"}, built.Steps[target+".foo.receive"].After)
+			require.Equal(t, []string{target + ".bar.check", target + ".foo.install"}, built.Steps[target+".foo.switch"].After)
 		}
+		// AND foo's receive, which changes nothing foo runs, waits for nothing
+		require.Empty(t, built.Steps["baz.foo.receive"].After)
 	})
 
 	t.Run("an edge that cannot bind on one of its targets is refused", func(t *testing.T) {
@@ -748,26 +785,37 @@ func TestGraph(t *testing.T) {
 	})
 
 	t.Run("two services of one artifact can be ordered as wholes", func(t *testing.T) {
-		t.Skip("drafted: orders two services of one artifact without a cycle")
-
 		// GIVEN services foo and bar of the artifact baz, on target qux
+		source := newSpec()
+		source.service("foo", "baz", "web")
+		source.service("bar", "baz", "web")
+		source.environment("env", map[string][]string{"qux": {"web"}})
 		// AND foo after bar
+		source.section("services")["foo"].(map[string]any)["after"] = []any{"bar"}
 
 		// WHEN a plan deploying a new baz is made
+		built := planOf(t, requestFor(t, source, "env"))
 
 		// THEN qux receives and installs baz once, before either switch
+		require.Equal(t, []string{"qux.baz.receive"}, built.Steps["qux.baz.install"].After)
+		require.Equal(t, []string{"qux.baz.install"}, built.Steps["qux.bar.switch"].After)
 		// AND foo's switch comes after bar's check
+		require.Equal(t, []string{"qux.bar.check", "qux.baz.install"}, built.Steps["qux.foo.switch"].After)
 	})
 
 	t.Run("an edge naming a service's receive binds the receive its release shares", func(t *testing.T) {
-		t.Skip("drafted: binds an edge to a service's receive on the shared receive")
-
 		// GIVEN the service foo of the artifact bar, on target baz
+		source := newSpec()
+		source.service("foo", "bar", "web")
+		source.environment("env", map[string][]string{"baz": {"web"}})
 		// AND the target step qux before foo:receive
+		source.targetStep("qux", "web")["before"] = []any{"foo:receive"}
 
 		// WHEN a plan deploying a new bar is made
+		built := planOf(t, requestFor(t, source, "env"))
 
 		// THEN on baz, bar's receive comes after qux
+		require.Equal(t, []string{"baz.qux"}, built.Steps["baz.bar.receive"].After)
 	})
 }
 

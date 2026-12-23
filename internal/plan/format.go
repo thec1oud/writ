@@ -44,6 +44,9 @@ type Plan struct {
 	Targets map[string]Target `json:"targets"`
 	// Rollout is how batched steps roll out over targets.
 	Rollout Rollout `json:"rollout"`
+	// Requested are the steps and services the plan was asked to run, by
+	// name, sorted (ADR 0060).
+	Requested []string `json:"requested"`
 	// Steps are the graph, by id.
 	Steps map[string]Step `json:"steps"`
 }

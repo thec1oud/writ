@@ -48,8 +48,8 @@ func (p *planning) refuseCycle(built *plan.Plan, cycle []string, reason string) 
 // derivePreconditions gives every step what its place in the graph says of
 // each service switched on its target: the new release after the switch,
 // the reported one up to and including it, nothing if unordered; and a
-// service activated again for its secrets alone, its current release on its
-// own steps (ADR 0058).
+// service activated again with its release unchanged, its current release on
+// its own steps (ADR 0058).
 func (p *planning) derivePreconditions(built *plan.Plan) {
 	type switched struct{ service, id string }
 	switches := map[string][]switched{}
@@ -76,7 +76,7 @@ func (p *planning) derivePreconditions(built *plan.Plan) {
 				asserted[each.service] = &release
 			}
 		}
-		if step.Service != "" && p.refreshed[step.Service][step.Target] {
+		if step.Service != "" && p.reactivated[step.Service][step.Target] {
 			asserted[step.Service] = p.reported(step.Service, step.Target)
 		}
 		step.Precondition = []plan.Assertion{}

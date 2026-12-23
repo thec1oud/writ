@@ -144,7 +144,7 @@ func (w *writer) add(path, reason string) {
 func (w *writer) bind() {
 	w.reports = map[string]plan.Report{}
 	for _, report := range w.view.Reports {
-		at := "reports[" + strconv.Quote(report.Target) + "]"
+		at := plan.Member("reports", report.Target)
 		if _, known := w.plan.Targets[report.Target]; !known {
 			w.add(at, "a report for a target the plan does not name")
 			continue
@@ -157,7 +157,7 @@ func (w *writer) bind() {
 	}
 	for _, target := range sortedKeys(w.plan.Targets) {
 		if _, reported := w.reports[target]; !reported {
-			w.add("reports["+strconv.Quote(target)+"]", "missing; the plan is shown against what every target runs now")
+			w.add(plan.Member("reports", target), "missing; the plan is shown against what every target runs now")
 		}
 	}
 	if w.view.Tier == "" {
@@ -178,11 +178,11 @@ func (w *writer) bind() {
 	}
 	for _, digest := range sortedKeys(w.view.Provenance) {
 		if !deployed[digest] {
-			w.add("provenance["+strconv.Quote(string(digest))+"]", "provenance for a digest the plan does not deploy")
+			w.add(plan.Member("provenance", string(digest)), "provenance for a digest the plan does not deploy")
 		}
 	}
 	for _, digest := range sortedKeys(w.view.BreakGlass) {
-		at := "break_glass[" + strconv.Quote(string(digest)) + "]"
+		at := plan.Member("break_glass", string(digest))
 		name, known := carried[digest]
 		statement := w.view.BreakGlass[digest]
 		switch {
@@ -199,24 +199,24 @@ func (w *writer) bind() {
 		if artifact.BreakGlass == "" {
 			continue
 		}
-		at := "artifacts." + name
+		at := plan.Member("artifacts", name)
 		if _, verified := w.view.BreakGlass[artifact.BreakGlass]; !verified {
 			w.add(at+".break_glass", "missing its verified break-glass statement")
 		}
 		if _, claimed := w.view.Provenance[artifact.Digest]; claimed {
-			w.add("provenance["+strconv.Quote(string(artifact.Digest))+"]", "provenance for an artifact the plan installs under break-glass, which has none")
+			w.add(plan.Member("provenance", string(artifact.Digest)), "provenance for an artifact the plan installs under break-glass, which has none")
 		}
 	}
 
 	named := w.profiles()
 	for _, profile := range sortedKeys(w.view.Access) {
 		if !named[profile] {
-			w.add("access["+strconv.Quote(profile)+"]", "the access of a profile the plan does not name")
+			w.add(plan.Member("access", profile), "the access of a profile the plan does not name")
 		}
 	}
 	for _, profile := range sortedKeys(named) {
 		if _, known := w.view.Access[profile]; !known {
-			w.add("access["+strconv.Quote(profile)+"]", "missing; every profile a step names is shown with what it allows")
+			w.add(plan.Member("access", profile), "missing; every profile a step names is shown with what it allows")
 		}
 	}
 }
@@ -292,7 +292,7 @@ func (w *writer) breakGlass() {
 		if artifact.BreakGlass == "" {
 			continue
 		}
-		at := "break_glass[" + strconv.Quote(string(artifact.BreakGlass)) + "]"
+		at := plan.Member("break_glass", string(artifact.BreakGlass))
 		statement := w.view.BreakGlass[artifact.BreakGlass]
 		w.line(0, "BREAK-GLASS: the artifact %s has no provenance", w.q("artifacts."+name, name))
 		w.line(1, "statement %s", w.q("artifacts."+name+".break_glass", string(artifact.BreakGlass)))
@@ -316,8 +316,17 @@ func (w *writer) header() {
 	} else {
 		w.line(0, "approving no particular run")
 	}
+	requested := make([]string, len(w.plan.Requested))
+	for index, name := range w.plan.Requested {
+		requested[index] = w.q(plan.Member("requested", strconv.Itoa(index)), name)
+	}
+	if len(requested) == 0 {
+		w.line(0, "asked to run: nothing")
+	} else {
+		w.line(0, "asked to run: %s", strings.Join(requested, ", "))
+	}
 	for _, name := range sortedKeys(w.plan.Inputs) {
-		w.line(0, "input %s = %s", w.q("inputs."+name, name), w.q("inputs."+name, w.plan.Inputs[name]))
+		w.line(0, "input %s = %s", w.q(plan.Member("inputs", name), name), w.q(plan.Member("inputs", name), w.plan.Inputs[name]))
 	}
 	w.line(0, "")
 }
@@ -330,7 +339,7 @@ func (w *writer) weaker() {
 	for _, id := range sortedKeys(w.plan.Steps) {
 		step := w.plan.Steps[id]
 		for index, delivery := range step.Secrets {
-			at := "steps." + id + ".secrets[" + strconv.Itoa(index) + "]"
+			at := plan.Member(plan.Member(plan.Member("steps", id), "secrets"), strconv.Itoa(index))
 			switch {
 			case delivery.Form == plan.Variable:
 				marks = append(marks, "WEAKER: step "+w.q("steps."+id, id)+" receives the secret "+w.q(at+".secret", delivery.Secret)+" in the environment variable "+w.q(at+".name", delivery.Name))
@@ -349,7 +358,7 @@ func (w *writer) weaker() {
 func (w *writer) artifacts() {
 	w.line(0, "artifacts")
 	for _, name := range sortedKeys(w.plan.Artifacts) {
-		at := "artifacts." + name
+		at := plan.Member("artifacts", name)
 		artifact := w.plan.Artifacts[name]
 		w.line(1, "%s %s", w.q(at, name), w.q(at+".digest", string(artifact.Digest)))
 		w.line(2, "source %s", w.q(at+".source", artifact.Source))
@@ -360,7 +369,7 @@ func (w *writer) artifacts() {
 		case !verified:
 			w.line(2, "provenance: none")
 		default:
-			from := "provenance[" + strconv.Quote(string(artifact.Digest)) + "]"
+			from := plan.Member("provenance", string(artifact.Digest))
 			w.line(2, "provenance: repository %s, commit %s, workflow %s, ref %s",
 				w.q(from+".repository", provenance.Repository), w.q(from+".commit", provenance.Commit),
 				w.q(from+".workflow", provenance.Workflow), w.q(from+".ref", provenance.Ref))
@@ -374,7 +383,7 @@ func (w *writer) artifacts() {
 func (w *writer) targets() {
 	w.line(0, "targets")
 	for _, name := range sortedKeys(w.plan.Targets) {
-		at := "targets." + name
+		at := plan.Member("targets", name)
 		target := w.plan.Targets[name]
 		roles := make([]string, len(target.Roles))
 		for index, role := range target.Roles {
@@ -382,7 +391,7 @@ func (w *writer) targets() {
 		}
 		w.line(1, "%s at %s port %d, roles [%s]", w.q(at, name), w.q(at+".address", target.Address), target.Port, strings.Join(roles, ", "))
 		report := w.reports[name]
-		from := "reports[" + strconv.Quote(name) + "]"
+		from := plan.Member("reports", name)
 		// A service's switch asserts what it runs before the plan changes it;
 		// with no switch, its activate does.
 		switches, activates := map[string]string{}, map[string]string{}
@@ -404,7 +413,7 @@ func (w *writer) targets() {
 			for index, assertion := range w.plan.Steps[id].Precondition {
 				if assertion.Service == service {
 					expected[service] = assertion.Runs
-					assertedAt[service] = "steps." + id + ".precondition[" + strconv.Itoa(index) + "].runs"
+					assertedAt[service] = plan.Member(plan.Member(plan.Member(plan.Member("steps", id), "precondition"), strconv.Itoa(index)), "runs")
 				}
 			}
 		}
@@ -419,15 +428,17 @@ func (w *writer) targets() {
 			runs := report.Services[service].Runs
 			now := "nothing"
 			if runs != "" {
-				now = w.q(from+".services."+service+".runs", string(runs))
+				now = w.q(plan.Member(plan.Member(plan.Member(from, "services"), service), "runs"), string(runs))
 			}
-			label := w.q(from+".services."+service, service)
+			label := w.q(plan.Member(plan.Member(from, "services"), service), service)
 			switched, changing := switches[service]
 			switch {
 			case changing:
 				w.line(2, "service %s: %s -> %s", label, now, w.q("steps."+switched+".release", string(w.plan.Steps[switched].Release)))
+			case activates[service] != "" && slices.Contains(w.plan.Requested, service):
+				w.line(2, "service %s: %s, activated again with its release unchanged, as asked", label, now)
 			case activates[service] != "":
-				w.line(2, "service %s: %s, activated again with its secrets", label, now)
+				w.line(2, "service %s: %s, activated again with its release unchanged, for its secrets", label, now)
 			default:
 				w.line(2, "service %s: %s, unchanged", label, now)
 			}
@@ -468,7 +479,7 @@ func (w *writer) rollout() {
 func (w *writer) steps() {
 	w.line(0, "steps")
 	for _, id := range plan.Order(w.plan) {
-		at := "steps." + id
+		at := plan.Member("steps", id)
 		step := w.plan.Steps[id]
 		w.line(1, "step %s: %s, %s scope, on %s", w.q(at, id), step.Kind, step.Scope, w.q(at+".target", step.Target))
 		if step.Service != "" {
@@ -489,7 +500,7 @@ func (w *writer) steps() {
 			w.arguments(2, "run", at+".run", step.Run)
 		}
 		for _, variable := range sortedKeys(step.Env) {
-			w.line(2, "env %s = %s", w.q(at+".env."+variable, variable), w.q(at+".env."+variable, step.Env[variable]))
+			w.line(2, "env %s = %s", w.q(plan.Member(at+".env", variable), variable), w.q(plan.Member(at+".env", variable), step.Env[variable]))
 		}
 		for index, delivery := range step.Secrets {
 			from := at + ".secrets[" + strconv.Itoa(index) + "]"
@@ -499,8 +510,8 @@ func (w *writer) steps() {
 				kept = ", kept " + delivery.AtRest + " at rest"
 			}
 			w.line(2, "secret %s at version %s from %s %s, as %s %s%s",
-				w.q(from+".secret", delivery.Secret), w.q("secrets."+delivery.Secret+".version", secret.Version),
-				w.q("secrets."+delivery.Secret+".store", secret.Store), w.json("secrets."+delivery.Secret+".source", secret.Source),
+				w.q(from+".secret", delivery.Secret), w.q(plan.Member(plan.Member("secrets", delivery.Secret), "version"), secret.Version),
+				w.q(plan.Member(plan.Member("secrets", delivery.Secret), "store"), secret.Store), w.json(plan.Member(plan.Member("secrets", delivery.Secret), "source"), secret.Source),
 				delivery.Form, w.q(from+".name", delivery.Name), kept)
 		}
 		if step.Check != nil {
@@ -539,7 +550,7 @@ func (w *writer) profile(indent int, label, at, name string) {
 		return
 	}
 	access := w.view.Access[name]
-	from := "access[" + strconv.Quote(name) + "]"
+	from := plan.Member("access", name)
 	user := "a user made for each step"
 	if access.User != "" {
 		user = "the user " + w.q(from+".user", access.User)
@@ -593,7 +604,7 @@ func (w *writer) json(at string, value jsontext.Value) string {
 		}
 		parts := make([]string, 0, len(members))
 		for _, key := range sortedKeys(members) {
-			parts = append(parts, w.q(at+"."+key, key)+": "+w.json(at+"."+key, members[key]))
+			parts = append(parts, w.q(plan.Member(at, key), key)+": "+w.json(plan.Member(at, key), members[key]))
 		}
 		return "{" + strings.Join(parts, ", ") + "}"
 	case '[':

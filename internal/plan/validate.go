@@ -24,6 +24,7 @@ func validate(plan *Plan) []Problem {
 	check.secrets()
 	check.targets()
 	check.rollout()
+	check.requested()
 	check.steps()
 	check.uses()
 	check.graph()
@@ -169,6 +170,22 @@ func (step Step) ID() string {
 	return step.Name
 }
 
+// requested checks the nodes the plan was asked to run: names, sorted, none
+// repeated, each a step or a service with at least one step in the plan
+// (ADR 0058).
+func (v *validator) requested() {
+	v.sortedNames("requested", v.plan.Requested, names.Valid, names.Rule)
+	for index, name := range v.plan.Requested {
+		held := false
+		for _, step := range v.plan.Steps {
+			held = held || (step.Kind == Exec && step.Name == name) || (step.Kind != Exec && step.Service == name)
+		}
+		if !held {
+			v.add(member("requested", strconv.Itoa(index)), "names "+quoteUnsafe(name)+", which no step of the plan is or belongs to")
+		}
+	}
+}
+
 func (v *validator) steps() {
 	if len(v.plan.Steps) == 0 {
 		v.add("steps", "a plan holds at least one step; one that would change nothing is not made")
@@ -291,6 +308,14 @@ func (v *validator) activation(at string, step Step) {
 	}
 	v.sortedNames(member(at, "units"), step.Units, names.ServiceUnit, "a systemd service unit's name, ending in .service")
 	v.deliveries(member(at, "secrets"), step.Secrets, nil)
+	for index, delivery := range step.Secrets {
+		switch {
+		case step.Activate == NoProcess:
+			v.add(member(member(at, "secrets"), strconv.Itoa(index)), "a service activated by none runs no process to receive a secret")
+		case step.Activate == Reload && delivery.Form != File:
+			v.add(member(member(at, "secrets"), strconv.Itoa(index)), "a service activated by reload receives secrets only as files")
+		}
+	}
 }
 
 func (v *validator) exec(at string, step Step) {

@@ -45,6 +45,7 @@ func fixture() plan.Plan {
 		Secrets:   map[string]plan.Secret{},
 		Targets:   map[string]plan.Target{"corge": {Address: "corge.invalid", Port: 22, Roles: []string{"web"}}},
 		Rollout:   plan.Rollout{Batches: [][]string{{"corge"}}},
+		Requested: []string{},
 		Steps: map[string]plan.Step{
 			"corge.garply.receive": builtIn(plan.Step{Kind: plan.Receive, Precondition: before, Timeout: plan.Duration(30 * time.Minute)}),
 			"corge.garply.install": builtIn(plan.Step{Kind: plan.Install, After: []string{"corge.garply.receive"}, Precondition: before, Timeout: plan.Duration(10 * time.Minute)}),
@@ -375,12 +376,12 @@ func TestRendering(t *testing.T) {
 		}{
 			"provenance": {func(shown *render.View) {
 				shown.Provenance = map[plan.Digest]render.Provenance{baz: {Repository: "corge"}}
-			}, `provenance["` + string(baz) + `"]`},
+			}, `provenance[` + string(baz) + `]`},
 			"a break-glass statement": {func(shown *render.View) {
 				shown.BreakGlass = map[plan.Digest]render.BreakGlass{qux: {Artifact: release, Environment: "env"}}
-			}, `break_glass["` + string(qux) + `"]`},
-			"a profile's access": {func(shown *render.View) { shown.Access["quux"] = render.Access{} }, `access["quux"]`},
-			"a report":           {func(shown *render.View) { shown.Reports = append(shown.Reports, plan.Report{Target: "quux"}) }, `reports["quux"]`},
+			}, `break_glass[` + string(qux) + `]`},
+			"a profile's access": {func(shown *render.View) { shown.Access["quux"] = render.Access{} }, "access.quux"},
+			"a report":           {func(shown *render.View) { shown.Reports = append(shown.Reports, plan.Report{Target: "quux"}) }, "reports.quux"},
 		} {
 			t.Run(name, func(t *testing.T) {
 				shown := view()
@@ -403,8 +404,8 @@ func TestRendering(t *testing.T) {
 		}{
 			"the tier":           {func(_ *plan.Plan, shown *render.View) { shown.Tier = "" }, "tier"},
 			"the author":         {func(_ *plan.Plan, shown *render.View) { shown.Author = "" }, "author"},
-			"a target's report":  {func(_ *plan.Plan, shown *render.View) { shown.Reports = nil }, `reports["corge"]`},
-			"a profile's access": {func(_ *plan.Plan, shown *render.View) { shown.Access = nil }, `access["qux"]`},
+			"a target's report":  {func(_ *plan.Plan, shown *render.View) { shown.Reports = nil }, "reports.corge"},
+			"a profile's access": {func(_ *plan.Plan, shown *render.View) { shown.Access = nil }, "access.qux"},
 			"a break-glass statement": {func(value *plan.Plan, _ *render.View) {
 				artifact := value.Artifacts["garply"]
 				artifact.BreakGlass = digest("statement")
@@ -439,17 +440,36 @@ func TestRendering(t *testing.T) {
 		text, err := render.Render(bytesOf(t, value), shown)
 
 		// THEN rendering is refused, naming foo
-		requireRefused(t, text, err, `break_glass["`+string(foo)+`"]`, "another environment")
+		requireRefused(t, text, err, `break_glass[`+string(foo)+`]`, "another environment")
 	})
 
 	t.Run("the steps and services a plan was asked to run are shown", func(t *testing.T) {
-		t.Skip("drafted: shows the requested nodes and a service activated again")
-
 		// GIVEN a plan foo asked to run the service bar, whose release is unchanged on target baz
+		foo := fixture()
+		bar, baz := "grault", "corge"
+		for _, id := range []string{"corge.garply.receive", "corge.garply.install", "corge.grault.switch", "foo"} {
+			delete(foo.Steps, id)
+		}
+		for _, id := range []string{"corge.grault.activate", "corge.grault.check"} {
+			step := foo.Steps[id]
+			step.Release, step.Precondition = current, []plan.Assertion{{Service: bar, Runs: &current}}
+			if id == "corge.grault.activate" {
+				step.After = []string{}
+			}
+			foo.Steps[id] = step
+		}
+		foo.Artifacts["garply"] = plan.Artifact{Digest: current, Source: "oci://garply.invalid/garply:0"}
+		foo.Requested = []string{bar}
+		shown := view()
+		shown.Access = nil
 
 		// WHEN foo is rendered
+		text := renderOf(t, foo, shown)
 
 		// THEN it shows bar as requested
+		require.Contains(t, text, "\nasked to run: "+strconv.Quote(bar)+"\n")
 		// AND shows bar on baz as activated again with its release unchanged
+		require.Contains(t, text, strconv.Quote(baz)+" at ")
+		require.Contains(t, text, "service "+strconv.Quote(bar)+": "+strconv.Quote(string(current))+", activated again with its release unchanged, as asked\n")
 	})
 }
