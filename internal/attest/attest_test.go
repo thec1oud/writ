@@ -11,13 +11,13 @@ func TestApproving(t *testing.T) {
 		// AND the approver bar
 
 		// WHEN foo is approved by bar
-		// approval, err := attest.Approve(ctx, planBytes, signer, reason)
+		// envelope, err := attest.Approve(ctx, planBytes, signer, attest.Terms{Reason: reason})
 
-		// THEN the approval's subject is that hash
+		// THEN the approval is an in-toto Statement v1 whose one subject is that hash
 		// AND the approve call takes the plan's bytes, never a hash
 	})
 
-	t.Run("an approval records the environment and the approver's reason", func(t *testing.T) {
+	t.Run("an approval records the plan's environment and the approver's reason", func(t *testing.T) {
 		t.Skip("drafted: records the environment and reason in an approval")
 
 		// GIVEN a plan foo for environment bar
@@ -41,6 +41,17 @@ func TestApproving(t *testing.T) {
 		// AND an approval of foo made without a run names none
 	})
 
+	t.Run("an approval may name the gate it opens", func(t *testing.T) {
+		t.Skip("drafted: records the gate an approval opens")
+
+		// GIVEN a plan foo
+		// AND the gate step bar
+
+		// WHEN foo is approved for bar
+
+		// THEN the predicate names bar
+	})
+
 	t.Run("an approval without a reason is refused", func(t *testing.T) {
 		t.Skip("drafted: refuses an approval without a reason")
 
@@ -50,6 +61,41 @@ func TestApproving(t *testing.T) {
 
 		// THEN it is refused
 		// AND nothing is signed
+	})
+
+	t.Run("an approval naming a run or a gate that is not a name is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a run or gate that is not a name")
+
+		// GIVEN a plan foo
+		// AND the text "Bar Baz", which is not a name
+
+		// WHEN foo is approved, one case each:
+		//   for the run "Bar Baz", for the gate "Bar Baz"
+
+		// THEN it is refused
+		// AND nothing is signed
+	})
+
+	t.Run("bytes that are not a plan cannot be approved", func(t *testing.T) {
+		t.Skip("drafted: approves only bytes that load as a plan")
+
+		// GIVEN the bytes foo, which do not load as a plan
+
+		// WHEN foo is approved
+
+		// THEN it is refused
+		// AND nothing is signed
+	})
+
+	t.Run("an approval whose environment is not its plan's is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses an approval for another environment")
+
+		// GIVEN a plan foo for environment bar
+		// AND an approval of foo's hash, signed by baz, that names environment qux
+
+		// WHEN it is checked as an approval of foo
+
+		// THEN it is refused, naming bar and qux
 	})
 }
 
@@ -61,10 +107,11 @@ func TestAuthoring(t *testing.T) {
 		// AND the principal bar making it
 
 		// WHEN foo's authorship is signed by bar
-		// authorship, err := attest.Author(ctx, planBytes, signer)
+		// envelope, err := attest.Author(ctx, planBytes, signer)
 
 		// THEN it is an in-toto Statement whose subject is foo's hash, computed in the test
 		// AND its predicate type is writ's authorship type, not the approval type
+		// AND its signer is reported as bar
 	})
 
 	t.Run("an authorship attestation is never accepted as an approval", func(t *testing.T) {
@@ -74,7 +121,7 @@ func TestAuthoring(t *testing.T) {
 
 		// WHEN foo is verified as an approval of bar
 
-		// THEN it is refused, naming the predicate type found
+		// THEN it is refused, naming the purpose it was signed for
 	})
 }
 
@@ -88,19 +135,33 @@ func TestVerifyingEnvelopes(t *testing.T) {
 		//   the signature, the key identifier
 
 		// WHEN the copy is verified against bar's key
-		// err := attest.Verify(envelope, keys)
+		// approval, err := attest.VerifyApproval(envelope, stored, keys)
 
 		// THEN it is refused
 	})
 
-	t.Run("an envelope with no signature is refused", func(t *testing.T) {
-		t.Skip("drafted: refuses an envelope with no signature")
+	t.Run("an envelope with no signature, or more than one, is refused as an approval", func(t *testing.T) {
+		t.Skip("drafted: an approval holds exactly one signature")
 
-		// GIVEN an approval foo with its signatures removed
+		// GIVEN an approval foo by bar
+		// AND copies of foo, one case each:
+		//   with its signatures removed,
+		//   with a second signature by baz over the same payload
 
-		// WHEN foo is verified
+		// WHEN each is verified as an approval against bar's and baz's keys
 
-		// THEN it is refused
+		// THEN it is refused, naming how many signatures it holds
+	})
+
+	t.Run("an envelope signed by a key not given is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses a signer that is not trusted")
+
+		// GIVEN an approval foo by bar
+		// AND the key baz
+
+		// WHEN foo is verified against baz's key only
+
+		// THEN it is refused, naming bar's fingerprint
 	})
 
 	t.Run("an approval is accepted only for the plan whose hash is its subject", func(t *testing.T) {
@@ -123,6 +184,57 @@ func TestVerifyingEnvelopes(t *testing.T) {
 		// AND bar is verified as a request
 
 		// THEN both are refused, naming the payload type found
+	})
+
+	t.Run("a payload in either base64 alphabet is read, and no other form", func(t *testing.T) {
+		t.Skip("drafted: reads standard and URL-safe base64 only")
+
+		// GIVEN an approval foo whose payload holds the characters + and /
+		// AND copies of foo whose payload and signature are written, one case each:
+		//   in URL-safe base64 (accepted),
+		//   without padding, with a line break, with a character outside base64
+
+		// WHEN each is verified
+
+		// THEN only the URL-safe copy is accepted
+	})
+
+	t.Run("unknown envelope and Statement fields are ignored, and unknown predicate fields refused", func(t *testing.T) {
+		t.Skip("drafted: follows DSSE and in-toto on unknown fields, and refuses them in writ's predicates")
+
+		// GIVEN an approval foo, signed with an extra field bar, one case each:
+		//   in the envelope (accepted), in a signature (accepted),
+		//   in the Statement (accepted), in a subject (accepted),
+		//   in the predicate
+
+		// WHEN each is verified
+
+		// THEN only the one with bar in its predicate is refused, naming bar
+	})
+
+	t.Run("a document holding a name twice is refused", func(t *testing.T) {
+		t.Skip("drafted: refuses duplicate names")
+
+		// GIVEN an approval foo, signed with the member reason written twice, one case each:
+		//   in the envelope, in the Statement, in the predicate
+
+		// WHEN each is verified
+
+		// THEN it is refused
+	})
+
+	t.Run("a Statement that is not in-toto v1 with one sha256 subject is refused", func(t *testing.T) {
+		t.Skip("drafted: accepts only Statement v1 with one sha256 subject")
+
+		// GIVEN an approval foo of plan bar, signed with, one case each:
+		//   the type https://in-toto.io/Statement/v0.1,
+		//   two subjects, no subject,
+		//   a subject with a sha512 digest besides its sha256,
+		//   a subject whose sha256 is in upper case
+
+		// WHEN each is verified as an approval of bar
+
+		// THEN it is refused
 	})
 }
 
@@ -170,7 +282,7 @@ func TestBreakingGlass(t *testing.T) {
 		// AND the environment baz, the source bundle qux and the reason quux
 
 		// WHEN the break-glass statement for foo is signed
-		// statement, err := attest.BreakGlass(ctx, fields, signer)
+		// envelope, err := attest.BreakGlass(ctx, fields, signer)
 
 		// THEN its subject is foo's digest, computed in the test
 		// AND its predicate names bar, baz, qux's digest and quux
@@ -186,5 +298,27 @@ func TestBreakingGlass(t *testing.T) {
 
 		// THEN it is refused
 		// AND nothing is signed
+	})
+
+	t.Run("a break-glass statement's digest is its payload's, whatever its envelope", func(t *testing.T) {
+		t.Skip("drafted: names a break-glass statement by its payload's digest")
+
+		// GIVEN a break-glass statement foo
+		// AND a copy of foo in URL-safe base64, with an extra envelope field
+
+		// WHEN both are verified
+
+		// THEN both report the SHA-256 of foo's payload, computed in the test
+	})
+
+	t.Run("a break-glass statement is accepted only for the artifact it names", func(t *testing.T) {
+		t.Skip("drafted: accepts a break-glass statement only for its artifact")
+
+		// GIVEN a break-glass statement foo for the artifact bar
+		// AND another artifact baz
+
+		// WHEN foo is verified for baz
+
+		// THEN it is refused, naming both digests
 	})
 }
