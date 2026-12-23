@@ -72,6 +72,10 @@
           "type": "array",
           "description": "Command runs an argument list and expects it to exit 0."
         },
+        "profile": {
+          "type": "string",
+          "description": "Profile is the access profile a service's health command runs under.\nA step's check runs under the step's own profile and names none."
+        },
         "interval": {
           "type": "string",
           "description": "Interval is how long to wait between attempts; 2s when not given."
@@ -244,7 +248,7 @@
             "type": "string"
           },
           "type": "array",
-          "description": "Units are the systemd service units an administrator installed for it;\nat least one unless it is activated by none."
+          "description": "Units are the systemd service units an administrator installed for it,\neach named once: at least one, or none for a service activated by none."
         },
         "activate": {
           "type": "string",
@@ -260,7 +264,7 @@
             "$ref": "#/$defs/SecretUse"
           },
           "type": "object",
-          "description": "Secrets are the secrets it receives, each in the form named."
+          "description": "Secrets are the secrets it receives, each in the form named: only as\nfiles for a service activated by reload, and none for one activated by\nnone."
         },
         "health": {
           "$ref": "#/$defs/Check",

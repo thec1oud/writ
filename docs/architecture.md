@@ -200,14 +200,20 @@ completion and validation, and the reference documentation is generated from it
 
 A spec declares **services**, which the planner expands into the built-in steps
 every deploy needs; **steps** of the user's own; and **environments**, each
-naming its targets, as the trust root names its hosts, with how to reach them,
-its batches and plan lifetime, and where its secrets come from. Steps and
-services form one graph, ordered by `before` and `after`, which may name one
-built-in step of a service, such as `shop:install`, so a migration can run
-between install and switch. **Inputs** are typed and enter only as whole
-structured items, never templated into a command. The build to deploy is
-chosen per plan. Nothing that decides trust is in a spec
-([ADR 0055](adr/0055-the-spec-format.md)).
+naming its targets, as the trust root names its hosts, with their roles and
+how to reach them, its batches and plan lifetime, and where its secrets come
+from. Steps and services form one graph, ordered by `before` and `after`,
+which may name one built-in step of a service, such as `shop:install`, so a
+migration can run between install and switch. An edge between two nodes that
+run per target binds on each target, and is refused where a target of the
+node declaring it does not run the other; an edge to or from a release step is
+a barrier. A whole service is ordered by its switch, or its activation where
+it has no switch, and its check, since its receive and install are shared by
+every service of its release. **Inputs** are typed and enter only as whole
+structured items, never templated into a command. Every command, a health
+check's included, names the access profile it runs under. The build to deploy
+is chosen per plan. Nothing that decides trust is in a spec
+([ADR 0060](adr/0060-the-spec-format-with-shared-releases-and-bound-edges.md)).
 
 ### Plans
 
@@ -217,10 +223,11 @@ serialisation (RFC 8785) of a versioned plan format holding:
 
 - the spec's digest, and the inputs, with secrets by reference only;
 - the artifacts' digests and the set of targets;
+- the steps and services it was asked to run;
 - the step graph, each step with its parameters, its check, its rerun rule, its
-  undo and its timeout;
+  undo and its timeout, and the batches;
 - **each step's precondition**, as an assertion about the target ("foo runs
-  release X");
+  release X"), derived by the planner from the step's place in the graph;
 - the hash of the plan's own rollback plan, from the second milestone;
 - an expiry, from the lifetime the spec declares for the environment and no
   later than its tier's cap in the trust root allows, judged on the host from
@@ -228,12 +235,16 @@ serialisation (RFC 8785) of a versioned plan format holding:
   ([ADR 0048](adr/0048-a-plans-lifetime-is-declared-and-capped-per-tier.md)).
 
 The plan is stored in its canonical form and hashed over exactly those bytes,
-so no two readers can see different plans behind one hash. An approved plan
-runs once. Preconditions are re-checked just before each step runs. Drift that
-does not touch a precondition cannot invalidate an approval; drift that does
-stops the run at that step as *plan invalidated*, and a new plan must be
-approved
-([ADR 0020](adr/0020-the-plan-hash-covers-intent-and-preconditions.md)).
+with every default written out, so no two readers can see different plans
+behind one hash; a reader refuses bytes that do not serialise back to
+themselves. The planner is a pure function of the spec, the inputs, the nodes
+asked to run, the resolved artifacts and secret versions, the targets'
+reports, the trust root's limits and the time, and makes no plan when nothing
+would change and nothing was asked to run. An approved plan runs once.
+Preconditions are re-checked just before each step runs. Drift that does not
+touch a precondition cannot invalidate an approval; drift that does stops the
+run at that step as *plan invalidated*, and a new plan must be approved
+([ADR 0058](adr/0058-the-plan-format-and-how-a-plan-is-made.md)).
 
 ### Approvals
 
@@ -249,9 +260,11 @@ first run of its plan; a second run needs a new set of approvals naming it
 
 **What is signed is what is seen.** The approving command computes the hash
 itself from the plan's bytes, never signs a hash it was given, and renders the
-plan from those bytes with control and invisible characters escaped, as a
-difference from what is running, with every `exec` command verbatim and every
-artifact's provenance, and each environment's tier. By default production
+plan from those bytes with every string quoted and bidirectional and
+invisible characters refused, as a difference from what is running, with every
+`exec` argument on its own line, every artifact's provenance, and each
+environment's tier, accepting only facts the plan names
+([ADR 0059](adr/0059-a-plan-is-rendered-from-its-bytes-with-every-string-quoted-and-invisible-characters-refused.md)). By default production
 needs **two distinct people, not the plan's author**; a trust root may lower
 that to one, who may be the author, with an explicit, signed `solo: true` that
 every plan shows. Every other tier needs one approval by a person allowed to
@@ -298,7 +311,8 @@ timeout; a step that outlives its timeout counts as interrupted
 ([ADR 0056](adr/0056-step-model-with-activation-and-timeouts.md)).
 
 - **Built-in kinds**, whose idempotency writ tests: receive and verify an
-  artifact; install it to `releases/<digest>`; switch `current` by an atomic
+  artifact; install it to `releases/<digest>`, once per host whichever
+  services and steps use it; switch `current` by an atomic
   symlink rename; **activate** the service by restart, done only when each
   unit is active with a start time after the switch and its health check
   passes, by reload, done when the reload writ started after the switch
@@ -309,15 +323,18 @@ timeout; a step that outlives its timeout counts as interrupted
   its check, `rerun: safe | unsafe`, undo and timeout. One that names an
   artifact runs in that release's own directory, not `current`. Policy can
   forbid them in an environment or require more approvals for them.
-- **Rollout batches:** switch, activation and check run in the batches the
-  plan declares, the first of which can be a single target, with a pause
-  between them and a number of failures the run tolerates, none by default,
-  before it halts; every target receives and installs first.
-- **Scope:** once per target, or once per release. A release-scoped step runs
-  on the target or target role the spec names as its **runner**, through
-  `writ-target`, under the lease epoch; a role must name exactly one target. A
-  dedicated job host is a target with that role, and receives the release the
-  step runs from without switching to it.
+- **Rollout batches:** switch, activation, check and target-scoped steps run
+  in the batches the plan declares, targets taken in the order of their
+  names, the first of which can be a single target, with a pause between them
+  and a number of failures the run tolerates, none by default, before it
+  halts; receive and install wait for no batch.
+- **Scope:** once per target, or once per release, each only where the plan
+  deploys a new release of a service it is tied to, or where the plan is asked
+  to run it (`--run`), which also restarts a service on request. A
+  release-scoped step runs on the target or target role the spec names as its
+  **runner**, through `writ-target`, under the lease epoch; a role must name
+  exactly one target. A dedicated job host is a target with that role, and
+  receives the release the step runs from without switching to it.
 - **Resuming** after an interruption: a step whose check passes is done; a
   safe one runs again; an unsafe one whose check fails becomes **unknown** and
   the run stops for a person's decision, recorded with a reason.
@@ -334,7 +351,10 @@ enforced.
 plan carries the hash of its rollback plan, so one approval covers both, and a
 rollback in an incident runs a plan that was already approved. On each target,
 if the check after a switch fails, writ switches back and activates again
-automatically, and journals it. A rollback plan's preconditions include that
+automatically, and journals it. A check that fails after an activation with no
+switch fails the target, and nothing is restored, since the secrets it
+replaced may already be revoked
+([ADR 0060](adr/0060-the-spec-format-with-shared-releases-and-bound-edges.md)). A rollback plan's preconditions include that
 its forward release is still the one running, so it cannot later be replayed as
 a downgrade. Every `exec` step declares `undo: none` or an undo command with
 its own check, which becomes an `exec` step of the rollback plan; for most it
@@ -449,18 +469,23 @@ secret store has two halves: a plugin on the controller that resolves
 references from metadata only, and a fixed fetcher in `writ-target` that reads
 values
 ([ADR 0030](adr/0030-secret-stores-sops-and-openbao-read-on-the-host.md)). Plans
-carry secrets by reference only, pinned to a version. Each secret declares how
-its program receives it: `credential` (systemd credentials, the default),
-`file`, or `env`, which the plan marks as weaker and policy can forbid. A
-credential is encrypted at rest where the host's systemd can do it for an
-unprivileged caller (256 or later, through polkit); on older hosts it is a file
-only the deploy user can read, and the plan says so. Each service loads one
+carry secrets by reference only, pinned to a version. A service's secrets are
+delivered with its activation, exactly the plan's set, so a new version alone
+is deployed by activating the services that receive it again, with no new
+build; a service activated by reload receives secrets only as files, since
+systemd gives a process its credentials and environment when it starts it.
+Each secret declares how its program receives it: `credential` (systemd
+credentials, the default), `file`, or `env`, which the plan marks as weaker
+and policy can forbid. A credential is encrypted at rest where the host's
+systemd can do it for an unprivileged caller (256 or later, through polkit);
+on older hosts it is a file only the deploy user can read, and the plan says
+so. Each service loads one
 credentials directory whole, so a new secret needs no change to its unit. A
 `file` secret is readable only by the service's user and the deploy user that
 wrote it: through a default ACL where the filesystem has them, or else through
-a group that holds that user alone. Step output is masked on
-the host, against every value delivered in the run, before it is recorded or
-sent back: `writ-target` is the only part of writ that holds the values
+a group that holds that user alone. Step output is masked on the host,
+against every value delivered in the run, before it is recorded or sent back:
+`writ-target` is the only part of writ that holds the values
 ([ADR 0049](adr/0049-secrets-never-leave-their-type-and-are-masked-on-the-host.md)).
 
 ### Identity, people, CI and AI agents
@@ -518,7 +543,7 @@ would be attacked. The design answers in layers:
 | A tampered or substituted artifact, including one with a valid signature from a stolen key | Digest; in production, Sigstore-signed provenance from a builder bound to repository, workflow, ref and hosted runner, with an observer timestamp; revocation (ADR 0051) |
 | The hosted build is down when a fix is urgent | A release already built, or a declared, signed, short-lived break-glass, reported until it is replaced (ADR 0051) |
 | A tampered `writ-target` | Upgrades only by the `writ-release` identity, never downgraded (ADR 0050) |
-| An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADR 0046) |
+| An approver shown one plan and signing another | The approving command hashes and renders the bytes itself (ADRs 0046, 0059) |
 | One phished approver | Two distinct people for production by default, production marked by a required tier in the trust root (ADRs 0031, 0039) |
 | An author approving their own plan | Authorship is a signed attestation, and production does not count the author's approval (ADR 0046) |
 | Replay and downgrade | Approved plans run once; nonces; rollback valid only while its release runs (ADRs 0028, 0037) |
@@ -526,7 +551,7 @@ would be attacked. The design answers in layers:
 | A malicious or buggy step | Run under an administrator-installed profile, unprivileged, shown verbatim to approvers, rolled out in batches (ADRs 0056, 0057) |
 | History rewritten | Chained, signed events on write-once storage (ADR 0032) |
 | SSH itself | Forced command by absolute path, every forwarding and tunnels disabled, public keys only, OpenSSH fixes checked by distribution package version, pinned host keys (ADR 0050) |
-| Parser and display tricks | Strict decoders, canonical bytes signed, invisible characters refused (ADRs 0020, 0033) |
+| Parser and display tricks | Strict decoders, canonical bytes signed, invisible characters refused (ADRs 0033, 0058, 0059) |
 
 ## Milestones
 

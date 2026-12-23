@@ -193,6 +193,19 @@ func TestSwitchingBack(t *testing.T) {
 		// THEN the run stops, naming both failed checks
 		// AND no further switch is attempted
 	})
+
+	t.Run("a failed check after an activation with no switch fails the target and restores nothing", func(t *testing.T) {
+		t.Skip("drafted: fails a target whose activation without a switch fails its check")
+
+		// GIVEN target foo running release bar, with the secret baz at version qux
+		// AND an approved plan activating foo again with baz at version quux, whose check then fails
+
+		// WHEN the plan is applied
+
+		// THEN foo is failed, counted against the plan's failures
+		// AND foo still runs bar, with baz at quux
+		// AND the journal records the failed check
+	})
 }
 
 func TestResuming(t *testing.T) {

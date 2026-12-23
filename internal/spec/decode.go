@@ -2,7 +2,9 @@ package spec
 
 import (
 	"bytes"
+	"crypto/sha256"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"errors"
@@ -20,7 +22,7 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-// SizeLimit is the largest spec writ reads, in bytes (ADR 0055).
+// SizeLimit is the largest spec writ reads, in bytes (ADR 0060).
 const SizeLimit = 1 << 20
 
 // schemaDocument is the committed JSON Schema, generated from the types in
@@ -38,7 +40,7 @@ var compiledSchema = sync.OnceValues(func() (*validator.Schema, error) {
 type Options struct {
 	// Fragments are the schema fragments of the plugins a spec may name, by
 	// plugin name. A fragment describes what may stand under that plugin's
-	// `with`, and nothing else (ADR 0055).
+	// `with`, and nothing else (ADR 0060).
 	Fragments map[string][]byte
 	// Directory is the directory the spec was read from. Relative paths in
 	// the spec resolve against it, never against the working directory.
@@ -71,11 +73,18 @@ func problem(path, reason string) error {
 	return &Error{Problems: []Problem{{Path: path, Reason: reason}}}
 }
 
-// Decoded is a decoded spec and the directory its relative paths resolve
-// against.
+// Decoded is a decoded spec, the directory its relative paths resolve
+// against, and the digest of the bytes it was read from.
 type Decoded struct {
 	*Spec
 	directory string
+	digest    [sha256.Size]byte
+}
+
+// Digest names the spec by the SHA-256 of the bytes it was decoded from,
+// written sha256:<hex>, as a plan records it (ADR 0058).
+func (decoded Decoded) Digest() string {
+	return "sha256:" + hex.EncodeToString(decoded.digest[:])
 }
 
 // ResolvePath returns path resolved against the spec's own directory, never
@@ -110,7 +119,7 @@ func ReadFile(path string, options Options) (Decoded, error) {
 // Decode reads one spec from reader: strict YAML, converted to JSON by writ's
 // own rules, validated against the generated schema and the plugins'
 // fragments, decoded into the Go types and checked for what a schema cannot
-// say (ADRs 0033, 0054, 0055).
+// say (ADRs 0033, 0054, 0060).
 func Decode(reader io.Reader, options Options) (Decoded, error) {
 	document, err := io.ReadAll(io.LimitReader(reader, SizeLimit+1))
 	if err != nil {
@@ -144,7 +153,7 @@ func Decode(reader io.Reader, options Options) (Decoded, error) {
 	if err := check(&spec, options.Fragments); err != nil {
 		return Decoded{}, err
 	}
-	return Decoded{Spec: &spec, directory: options.Directory}, nil
+	return Decoded{Spec: &spec, directory: options.Directory, digest: sha256.Sum256(document)}, nil
 }
 
 // refuseLoading refuses every URL a schema refers to.

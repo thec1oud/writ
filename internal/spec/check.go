@@ -8,11 +8,12 @@ import (
 	"net"
 	"net/url"
 	"path"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
+
+	names "github.com/thec1oud/writ/internal/name"
 )
 
 // builtInSteps are the built-in steps every service is expanded into, in
@@ -22,14 +23,6 @@ var builtInSteps = []string{"receive", "install", "switch", "activate", "check"}
 // BuiltInProfile is the access profile built-in steps run under, which no
 // exec step may name (ADR 0057).
 const BuiltInProfile = "builtin"
-
-var (
-	nameGrammar     = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,62}$`)
-	variableGrammar = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	// serviceUnit is a systemd service unit's name, template instances
-	// included (systemd.unit(5)).
-	serviceUnit = regexp.MustCompile(`^[A-Za-z0-9:_.\\-]+(@[A-Za-z0-9:_.\\-]*)?\.service$`)
-)
 
 // checker collects every problem a schema cannot express.
 type checker struct {
@@ -58,11 +51,11 @@ func (c *checker) add(path, reason string) {
 	c.problems = append(c.problems, Problem{Path: displayPath(path), Reason: reason})
 }
 
-// name checks one name against the identifier grammar (ADR 0055). A name
+// name checks one name against the identifier grammar (ADR 0060). A name
 // holding a control, bidirectional or invisible character is reported by
 // that character, escaped (ADR 0033).
 func (c *checker) name(path, name string) {
-	if nameGrammar.MatchString(name) {
+	if names.Valid(name) {
 		return
 	}
 	for _, character := range name {
@@ -71,7 +64,7 @@ func (c *checker) name(path, name string) {
 			return
 		}
 	}
-	c.add(path, "a name is lowercase letters, digits, _ and -, starting with a letter, at most 63 characters")
+	c.add(path, names.Rule)
 }
 
 func (c *checker) names() {
@@ -150,7 +143,7 @@ func (c *checker) artifacts() {
 }
 
 // with validates a plugin's own fields against its fragment, and only them:
-// a fragment never sees, so can never change, writ's own fields (ADR 0055).
+// a fragment never sees, so can never change, writ's own fields (ADR 0060).
 func (c *checker) with(at, plugin string, fields jsontext.Value) {
 	c.references(at, fields)
 	fragment, known := c.fragments[plugin]
@@ -185,16 +178,28 @@ func (c *checker) services() {
 		at := joinPath("services", name)
 		c.artifact(joinPath(at, "artifact"), service.Artifact)
 		c.roles(joinPath(at, "roles"), service.Roles)
-		if service.ActivateOrDefault() != "none" && len(service.Units) == 0 {
-			c.add(joinPath(at, "units"), "missing; a service activated by "+service.ActivateOrDefault()+" names the units to "+service.ActivateOrDefault())
+		activation := service.ActivateOrDefault()
+		switch {
+		case activation != "none" && len(service.Units) == 0:
+			c.add(joinPath(at, "units"), "missing; a service activated by "+activation+" names the units to "+activation)
+		case activation == "none" && len(service.Units) > 0:
+			c.add(joinPath(at, "units"), "a service activated by none runs no process, so names no units")
 		}
+		named := map[string]bool{}
 		for index, unit := range service.Units {
-			if !serviceUnit.MatchString(unit) {
-				c.add(fmt.Sprintf("%s[%d]", joinPath(at, "units"), index), "a systemd service unit's name, ending in .service")
+			unitAt := fmt.Sprintf("%s[%d]", joinPath(at, "units"), index)
+			if !names.ServiceUnit(unit) {
+				c.add(unitAt, "a systemd service unit's name, ending in .service")
 			}
+			if named[unit] {
+				c.add(unitAt, "names a unit already named")
+			}
+			named[unit] = true
 		}
 		c.secretUses(joinPath(at, "secrets"), service.Secrets, nil)
+		c.deliverable(joinPath(at, "secrets"), activation, service.Secrets)
 		c.check(joinPath(at, "health"), service.Health, true)
+		c.healthProfile(joinPath(at, "health"), service.Health)
 		c.edges(at, service.Before, service.After)
 	}
 }
@@ -231,17 +236,19 @@ func (c *checker) steps() {
 		}
 		c.command(joinPath(at, "run"), step.Run, named)
 		for variable, value := range step.Env {
-			if !variableGrammar.MatchString(variable) {
+			if !names.Variable(variable) {
 				c.add(joinPath(joinPath(at, "env"), variable), "not a valid environment variable name")
 			}
 			c.argument(joinPath(joinPath(at, "env"), variable), value)
 		}
 		c.secretUses(joinPath(at, "secrets"), step.Secrets, step.Env)
 		c.check(joinPath(at, "check"), step.Check, named)
+		c.noProfile(joinPath(at, "check"), step.Check)
 		c.positive(joinPath(at, "timeout"), step.Timeout)
 		if !step.Undo.None {
 			c.command(joinPath(joinPath(at, "undo"), "run"), step.Undo.Run, named)
 			c.check(joinPath(joinPath(at, "undo"), "check"), step.Undo.Check, named)
+			c.noProfile(joinPath(joinPath(at, "undo"), "check"), step.Undo.Check)
 		}
 		c.edges(at, step.Before, step.After)
 	}
@@ -310,6 +317,22 @@ func (c *checker) roles(at string, roles []string) {
 	}
 }
 
+// deliverable refuses a secret a service's activation cannot deliver
+// (ADR 0060): a service activated by none runs no process to receive one,
+// and one activated by reload keeps the credentials and environment it was
+// started with, since systemd copies credentials and reads environment files
+// when it starts a process, so it receives secrets only as files.
+func (c *checker) deliverable(at, activation string, uses map[string]SecretUse) {
+	for _, secret := range keys(uses) {
+		switch {
+		case activation == "none":
+			c.add(joinPath(at, secret), "a service activated by none runs no process to receive a secret")
+		case activation == "reload" && uses[secret].FormFor(secret).Kind != File:
+			c.add(joinPath(at, secret), "a service activated by reload receives secrets only as files, since a reload starts no process to give a credential or an environment variable to")
+		}
+	}
+}
+
 // secretUses checks how one consumer receives its secrets: each in one form,
 // and no two in the same credential, file or variable, nor in a variable its
 // own env already sets.
@@ -336,13 +359,13 @@ func (c *checker) secretUses(at string, uses map[string]SecretUse, env map[strin
 		}
 		if use.File != "" {
 			forms++
-			if path.IsAbs(use.File) || path.Clean(use.File) != use.File || strings.HasPrefix(use.File, "../") || use.File == ".." {
+			if path.IsAbs(use.File) || path.Clean(use.File) != use.File || strings.HasPrefix(use.File, "../") || use.File == ".." || use.File == "." {
 				c.add(joinPath(useAt, "file"), "a path inside the service's secret directory, relative and clean")
 			}
 		}
 		if use.Env != "" {
 			forms++
-			if !variableGrammar.MatchString(use.Env) {
+			if !names.Variable(use.Env) {
 				c.add(joinPath(useAt, "env"), "not a valid environment variable name")
 			}
 		}
@@ -381,7 +404,7 @@ func (c *checker) argument(at string, argument Argument) {
 }
 
 // references checks every input reference in a plugin's fields: an object
-// whose only member is input, naming an input the spec declares (ADR 0055).
+// whose only member is input, naming an input the spec declares (ADR 0060).
 func (c *checker) references(at string, fields jsontext.Value) {
 	if len(fields) == 0 {
 		return
@@ -410,6 +433,34 @@ func (c *checker) references(at string, fields jsontext.Value) {
 		}
 	}
 	walk(at, tree)
+}
+
+// healthProfile checks the profile of a service's health check: a command
+// names the profile it runs under, since a health check is a built-in kind
+// and its command would otherwise run as the built-in profile, which may
+// write releases (ADR 0060); an HTTP or TCP check, which runs no user code,
+// names none.
+func (c *checker) healthProfile(at string, check Check) {
+	at = joinPath(at, "profile")
+	switch {
+	case check.Command == nil && check.Profile != "":
+		c.add(at, "only a command check runs under a profile")
+	case check.Command == nil:
+	case check.Profile == "":
+		c.add(at, "missing; a health command names the profile it runs under")
+	case check.Profile == BuiltInProfile:
+		c.add(at, "the built-in profile is for built-in steps only")
+	default:
+		c.name(at, check.Profile)
+	}
+}
+
+// noProfile refuses a profile on a step's check or undo check, which run
+// under the step's own profile (ADR 0060).
+func (c *checker) noProfile(at string, check Check) {
+	if check.Profile != "" {
+		c.add(joinPath(at, "profile"), "a step's check runs under the step's own profile")
+	}
 }
 
 // check checks one health check or step check: exactly one way of checking.

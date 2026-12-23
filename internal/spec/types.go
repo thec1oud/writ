@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Version is the only spec format version this writ reads (ADR 0055).
+// Version is the only spec format version this writ reads (ADR 0060).
 const Version = 1
 
 // Spec is what a person writes: one application, in every environment it is
@@ -76,12 +76,14 @@ type Service struct {
 	Artifact string `json:"artifact"`
 	// Roles are the roles of the targets the service runs on.
 	Roles []string `json:"roles" jsonschema:"minItems=1"`
-	// Units are the systemd service units an administrator installed for it;
-	// at least one unless it is activated by none.
+	// Units are the systemd service units an administrator installed for it,
+	// each named once: at least one, or none for a service activated by none.
 	Units []string `json:"units,omitzero"`
 	// Activate is how the service is brought onto a new release.
 	Activate string `json:"activate,omitzero" jsonschema:"enum=restart,enum=reload,enum=none"`
-	// Secrets are the secrets it receives, each in the form named.
+	// Secrets are the secrets it receives, each in the form named: only as
+	// files for a service activated by reload, and none for one activated by
+	// none.
 	Secrets map[string]SecretUse `json:"secrets,omitzero"`
 	// Health decides whether the service is healthy after activation.
 	Health Check `json:"health"`
@@ -143,6 +145,9 @@ type Check struct {
 	TCP *TCPCheck `json:"tcp,omitzero"`
 	// Command runs an argument list and expects it to exit 0.
 	Command []Argument `json:"command,omitzero"`
+	// Profile is the access profile a service's health command runs under.
+	// A step's check runs under the step's own profile and names none.
+	Profile string `json:"profile,omitzero"`
 	// Interval is how long to wait between attempts; 2s when not given.
 	Interval Duration `json:"interval,omitzero"`
 	// Timeout is how long to keep trying.
@@ -150,7 +155,7 @@ type Check struct {
 }
 
 // DefaultInterval is how long a check waits between attempts when its spec
-// gives no interval (ADR 0055).
+// gives no interval (ADR 0060).
 const DefaultInterval = 2 * time.Second
 
 // IntervalOrDefault returns the check's interval, or DefaultInterval.
@@ -190,7 +195,7 @@ type Environment struct {
 
 // Batches is how switch, activation and check roll out over targets. With
 // nothing given, one target at a time, with no pause, halting at the first
-// failure (ADR 0055).
+// failure (ADR 0060).
 type Batches struct {
 	// Sizes are the batch sizes in order; the last repeats. One target at a
 	// time when not given.
