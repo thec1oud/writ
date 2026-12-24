@@ -27,8 +27,14 @@ var (
 	Authorship = Purpose{"authorship"}
 	// BreakGlass signs break-glass statements (ADR 0051).
 	BreakGlass = Purpose{"break-glass"}
+	// Event signs journal events, as the principal who recorded them
+	// (ADR 0066).
+	Event = Purpose{"event"}
 	// Request signs requests to hosts (ADR 0064).
 	Request = Purpose{"request"}
+	// Result signs a host's records of the requests it verified, with the
+	// host's own key (ADR 0065).
+	Result = Purpose{"result"}
 	// TrustRoot signs versions of a trust root, as one of its admins
 	// (ADR 0062).
 	TrustRoot = Purpose{"trust-root"}

@@ -226,10 +226,11 @@ func TestSigning(t *testing.T) {
 	})
 
 	t.Run("every purpose signs in a namespace of its own", func(t *testing.T) {
-		// GIVEN the purposes approval, authorship, break-glass, request and trust-root
+		// GIVEN the purposes approval, authorship, break-glass, event, request, result
+		// and trust-root
 		purposes := map[string]signer.Purpose{
 			"approval": signer.Approval, "authorship": signer.Authorship, "break-glass": signer.BreakGlass,
-			"request": signer.Request, "trust-root": signer.TrustRoot,
+			"event": signer.Event, "request": signer.Request, "result": signer.Result, "trust-root": signer.TrustRoot,
 		}
 		// AND a message foo signed for each
 		key := ed25519Key(t)

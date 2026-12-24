@@ -1,12 +1,16 @@
 # Attestations
 
 The signed documents writ makes about plans and artifacts, the requests it
-sends to hosts, and how they are signed. The trust root, which says whose
+sends to hosts, the records hosts make of them, the journal's events, and how
+they are signed. The trust root, which says whose
 signatures count, is specified in [trust-root.md](trust-root.md). Every host checks them, with no server to ask, before it runs
 anything. The decisions behind them are in
 [ADR 0061](adr/0061-attestations-in-writs-own-code-signed-as-ssh-signatures.md),
 [ADR 0046](adr/0046-approvals-are-signed-attestations-that-may-name-a-run.md)
-and [ADR 0051](adr/0051-break-glass-when-no-hosted-build-can-be-had.md).
+[ADR 0051](adr/0051-break-glass-when-no-hosted-build-can-be-had.md),
+[ADR 0064](adr/0064-the-signed-request-format.md),
+[ADR 0065](adr/0065-the-host-result-record-format.md) and
+[ADR 0066](adr/0066-the-journal-event-format.md).
 
 Each predicate type below is a URI under `https://writ.thec1oud.uk/`. Until
 that address serves them, this page is their specification.
@@ -31,7 +35,8 @@ envelope:
   it. It is a hint: a key is tried only if the keyid names it or is absent,
   and the signer is the key whose signature verifies.
 - An envelope may hold several signatures. An approval, an authorship
-  attestation, a break-glass statement and a request hold exactly one; a
+  attestation, a break-glass statement, a request, a result record and a
+  journal event hold exactly one; a
   trust root holds one by each key that signed it.
 - Fields the envelope does not define are ignored, as DSSE requires. A name
   that appears twice in one object is refused.
@@ -144,6 +149,110 @@ with every member written and none other accepted:
 of a host: they are authorised from the attestations above, or by a trust
 root's admins.
 
+## Result records
+
+A host makes a result record of every request that verifies, its signature
+and then its format, whether it refused the request, carried it out, or ran a
+step for it
+([ADR 0065](adr/0065-the-host-result-record-format.md)). It is a DSSE envelope
+with the payload type `https://writ.thec1oud.uk/result/v1` and exactly one
+signature, made with the host's own key, which the trust root lists for the
+host. Its payload is writ's own document, in canonical JSON, at most 128 KiB,
+with every member written and none other accepted:
+
+```json
+{
+  "action": "apply",
+  "check": "passed",
+  "detail": "",
+  "environment": "production",
+  "host": "web-1",
+  "outcome": "done",
+  "output": "listening on :8080",
+  "received": "2026-12-24T10:00:01Z",
+  "request": "sha256:<hex>",
+  "run": "r-2026-12-24-1",
+  "step": "web.activate",
+  "time": "2026-12-24T10:00:09Z",
+  "truncated": false,
+  "undo": false,
+  "writ_result": 1
+}
+```
+
+| Member | Holds |
+|---|---|
+| `host` | the host that made the record, as the trust root names it |
+| `request` | the request it answers, by the SHA-256 of the request envelope's payload |
+| `action`, `environment`, `run` | the request's own |
+| `step` | the step id of the step the host ran, or empty when it ran none; only a run's actions run one |
+| `received` | when the host first recorded the request, in UTC to the second: the time a revocation is judged by |
+| `time` | when the record was made, never before `received` |
+| `outcome` | `done`, `failed`, `refused` or `timed-out` |
+| `check` | `passed` or `failed` when a step's check ran, empty otherwise; `done` needs `passed`, `failed` never has it, and `refused` and `timed-out` hold none |
+| `detail` | for every outcome but `done`, the check or rule that failed, never a payload or a value |
+| `output` | for a step, at most the last 16 KiB of its output, masked on the host, each byte that begins no UTF-8 character replaced by U+FFFD |
+| `truncated` | whether the output was cut |
+| `undo` | whether the host ran the step's undo, such as a switch back, rather than the step; `false` when no step ran |
+
+## Journal events
+
+A journal event is a DSSE envelope with the payload type
+`https://writ.thec1oud.uk/event/v1` and exactly one signature, by the
+principal whose writ recorded it
+([ADR 0066](adr/0066-the-journal-event-format.md)). A request, a result record
+or an approval it records travels inside it whole, as the envelope it was
+signed in, under its own signer, written as writ writes an envelope. Events are stored as
+the envelope's canonical JSON bytes, and refused in any other form, at
+`runs/<run>/events/<seq>`, or for a freeze or a thaw at
+`environments/<environment>/events/<seq>`, and an event's hash is the SHA-256
+of those bytes. Its payload is writ's own document, in canonical JSON, at most
+256 KiB, with every member written and none other accepted:
+
+```json
+{
+  "approval": null,
+  "decision": "",
+  "environment": "production",
+  "epoch": 0,
+  "kind": "skipped",
+  "plan": "",
+  "previous": "sha256:<hex>",
+  "principal": "alice",
+  "reason": "the migration already ran by hand",
+  "request": null,
+  "result": null,
+  "run": "r-2026-12-24-1",
+  "seq": 7,
+  "state": "",
+  "step": "migrate",
+  "time": "2026-12-24T10:00:00Z",
+  "writ_event": 1
+}
+```
+
+| Kind | Journal | Sets |
+|---|---|---|
+| `started` | run, event 1 only | `plan`, `epoch` from 1, `reason` |
+| `approval` | run | `approval`: an approval of the run's plan that the run consumes |
+| `request` | run, environment | `request`: a request sent to a host, appended before it is sent |
+| `result` | run, environment | `result`: a host's record of a request, appended once |
+| `skipped` | run | `step`, `reason` |
+| `unknown` | run | `step` |
+| `decided` | run | `step`, `decision` (`done`, `rerun` or `end`), `reason` |
+| `paused` | run | `step` |
+| `resumed` | run | nothing more |
+| `unlocked` | run | `reason`; it ends the run, and only the `unlock` and `inspect` requests sent to its hosts, and results, follow it |
+| `ended` | run | `state` (`done`, `failed`, `superseded`, `invalidated` or `rolled-back`), and `step` for `superseded` and `invalidated`; the last event, once every step started has a result or is past its timeout |
+| `frozen`, `thawed` | environment | `reason` |
+
+Every member a kind does not set is empty, 0 or `null`. A carried request or
+result must be of the journal's environment, and in a run's journal of its
+run, and a carried approval of the run's plan; the journal checks this when it
+verifies them. `previous` is the
+hash of the event before, and empty for event 1. `time` is the recorder's
+own, and never judges a revocation.
+
 ## Signatures
 
 A signature is an [SSH signature](https://github.com/openssh/openssh-portable/blob/V_9_6_P1/PROTOCOL.sshsig)
@@ -156,7 +265,9 @@ another, nor as a git commit signature:
 | Approval | `approval@writ.thec1oud.uk` |
 | Authorship | `authorship@writ.thec1oud.uk` |
 | Break-glass | `break-glass@writ.thec1oud.uk` |
+| Event | `event@writ.thec1oud.uk` |
 | Request | `request@writ.thec1oud.uk` |
+| Result | `result@writ.thec1oud.uk` |
 | Trust root | `trust-root@writ.thec1oud.uk` |
 
 Accepted keys are the plain keys OpenSSH 9.6 accepts by default:

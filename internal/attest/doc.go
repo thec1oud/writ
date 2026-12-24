@@ -7,5 +7,10 @@
 // ever read (ADR 0061). A request to a host is a DSSE envelope of writ's own
 // canonical JSON, naming the principal, the action, the host it is for, the
 // environment, the run, the plan hash, the lease epoch, the step, the reason,
-// a nonce and the time (ADRs 0037, 0064).
+// a nonce and the time (ADRs 0037, 0064). A host's result record of a
+// request it verified, signed with the host's key, names the request by its
+// payload's digest, when the host first saw it, and what came of it
+// (ADR 0065). A journal event is signed by the principal who recorded it and
+// carries the requests, result records and approvals it records whole
+// (ADR 0066).
 package attest

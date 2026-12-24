@@ -1,6 +1,7 @@
 package attest
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json/jsontext"
@@ -66,6 +67,11 @@ func Parse(data []byte) (Envelope, error) {
 	if err := json.Unmarshal(data, &read); err != nil {
 		return Envelope{}, fmt.Errorf("not a DSSE envelope: %w", err)
 	}
+	return fromJSON(read)
+}
+
+// fromJSON reads an envelope from its decoded JSON, by Parse's rules.
+func fromJSON(read envelopeJSON) (Envelope, error) {
 	if read.PayloadType == "" {
 		return Envelope{}, errors.New("the envelope has no payload type")
 	}
@@ -108,6 +114,28 @@ func decodeBase64(text string) ([]byte, error) {
 
 // Bytes writes the envelope as canonical JSON, in standard base64.
 func (envelope Envelope) Bytes() []byte {
+	encoded, err := canonical.Marshal(envelope.toJSON())
+	if err != nil {
+		// Strings and base64 always encode.
+		panic(fmt.Sprintf("attest: writing an envelope: %v", err))
+	}
+	return encoded
+}
+
+// Digest is the SHA-256 of the envelope's bytes as Bytes writes them,
+// signatures included: how a journal event is named in the chain
+// (ADR 0066). It is the hash of an event's stored bytes only where they are
+// as Bytes writes them, which the journal checks.
+func (envelope Envelope) Digest() plan.Digest { return plan.DigestOf(envelope.Bytes()) }
+
+// PayloadDigest is the SHA-256 of the envelope's payload, which names what
+// was signed whatever the envelope's bytes: how a plan names a break-glass
+// statement and a result record names its request (ADRs 0051, 0065). It
+// reads a payload that is not verified, so it names; it proves nothing.
+func (envelope Envelope) PayloadDigest() plan.Digest { return plan.DigestOf(envelope.payload) }
+
+// toJSON is the envelope as Bytes writes it, before encoding.
+func (envelope Envelope) toJSON() envelopeJSON {
 	written := envelopeJSON{
 		PayloadType: envelope.payloadType,
 		Payload:     base64.StdEncoding.EncodeToString(envelope.payload),
@@ -116,12 +144,7 @@ func (envelope Envelope) Bytes() []byte {
 	for _, signed := range envelope.signatures {
 		written.Signatures = append(written.Signatures, signatureJSON{KeyID: signed.keyID, Sig: base64.StdEncoding.EncodeToString(signed.sig)})
 	}
-	encoded, err := canonical.Marshal(written)
-	if err != nil {
-		// Strings and base64 always encode.
-		panic(fmt.Sprintf("attest: writing an envelope: %v", err))
-	}
-	return encoded
+	return written
 }
 
 // open verifies an envelope that must hold exactly one signature, made for
@@ -170,6 +193,27 @@ func seal(ctx context.Context, payloadType string, payload []byte, by signer.Sig
 
 // payloadDigest names a payload as a plan names a break-glass statement.
 func payloadDigest(payload []byte) plan.Digest { return plan.DigestOf(payload) }
+
+// decodeStrict reads a payload that must be one of writ's own documents,
+// what, in canonical form, with every member written and none unknown,
+// into the pointer into. The caller checks the format number and the rules.
+func decodeStrict(payload []byte, into any, what string) error {
+	canonicalBytes, err := canonical.Canonicalize(payload)
+	if err != nil {
+		return fmt.Errorf("the %s is not JSON that can be canonicalized: invalid, a member repeated, or an integer beyond ±(2^53-1)", what)
+	}
+	if !bytes.Equal(canonicalBytes, payload) {
+		return fmt.Errorf("the %s is not in canonical form (RFC 8785)", what)
+	}
+	if err := json.Unmarshal(payload, into, json.RejectUnknownMembers(true)); err != nil {
+		return fmt.Errorf("not a %s: %w", what, err)
+	}
+	again, err := canonical.Marshal(into)
+	if err != nil || !bytes.Equal(again, payload) {
+		return fmt.Errorf("the %s does not serialise back to the bytes read: a member is missing, or a document it carries is not as writ writes it", what)
+	}
+	return nil
+}
 
 // rawObject reports whether value is a JSON object.
 func rawObject(value jsontext.Value) bool { return value.Kind() == '{' }
