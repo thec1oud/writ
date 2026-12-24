@@ -183,7 +183,7 @@ with every member written and none other accepted:
 | `host` | the host that made the record, as the trust root names it |
 | `request` | the request it answers, by the SHA-256 of the request envelope's payload |
 | `action`, `environment`, `run` | the request's own |
-| `step` | the step id of the step the host ran, or empty when it ran none |
+| `step` | the step id of the step the host ran, or empty when it ran none; only a run's actions run one |
 | `received` | when the host first recorded the request, in UTC to the second: the time a revocation is judged by |
 | `time` | when the record was made, never before `received` |
 | `outcome` | `done`, `failed`, `refused` or `timed-out` |
@@ -199,7 +199,7 @@ A journal event is a DSSE envelope with the payload type
 principal whose writ recorded it
 ([ADR 0066](adr/0066-the-journal-event-format.md)). A request, a result record
 or an approval it records travels inside it whole, as the envelope it was
-signed in, under its own signer. Events are stored as the envelope's
+signed in, under its own signer, written as writ writes an envelope. Events are stored as the envelope's
 canonical JSON bytes at `runs/<run>/events/<seq>`, or for a freeze or a thaw
 at `environments/<environment>/events/<seq>`, and an event's hash is the
 SHA-256 of those bytes. Its payload is writ's own document, in canonical JSON,

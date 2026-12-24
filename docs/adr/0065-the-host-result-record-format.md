@@ -57,7 +57,7 @@ checked:
   a break-glass statement;
 - `action`, `environment` and `run`: the request's own;
 - `step`: the plan's step id of the step the host ran, or empty when the
-  request ran no step;
+  request ran no step; only a run's actions (ADR 0064) run one;
 - `received`: when the host first recorded the request in its log, in UTC to
   the second. This is the observer's time of ADR 0040;
 - `time`: when the record was made, in UTC to the second, never before

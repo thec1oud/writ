@@ -64,8 +64,10 @@ checked:
   it. It orders nothing and never judges a revocation (ADR 0040);
 - `reason`, `plan`, `epoch`, `step`, `decision`, `state`: set as its kind
   says, and empty, or 0, for every other kind;
-- `request`, `result`, `approval`: the envelope its kind carries, as the JSON
-  object DSSE writes, and `null` for every other kind.
+- `request`, `result`, `approval`: the envelope its kind carries, of that
+  envelope's own payload type, as the JSON object DSSE writes and in the one
+  form writ writes it (standard base64, the signing key's fingerprint as its
+  `keyid`), and `null` for every other kind.
 
 **The kinds of a run's journal:**
 
