@@ -1,6 +1,6 @@
 # ADR 0062 — The trust root is one canonical JSON document of a versioned format, in a DSSE envelope signed by its admins
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-24
 

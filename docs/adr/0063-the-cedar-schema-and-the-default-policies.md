@@ -1,6 +1,6 @@
 # ADR 0063 — Policy is evaluated with cedar-go against writ's own Cedar schema, with writ's defaults as forbid policies no trust root can remove
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-24
 
