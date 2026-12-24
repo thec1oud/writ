@@ -580,6 +580,8 @@ func TestExpiry(t *testing.T) {
 
 			// THEN every action is refused, naming the expiry
 			require.ErrorContains(t, err, "trust root version 1 expired at 2026-01-01T01:00:00Z", verb)
+			var expired *trustroot.ExpiredError
+			require.ErrorAs(t, err, &expired, verb)
 		}
 		require.Error(t, foo.Expired(now))
 		// AND only offering a new trust root is allowed

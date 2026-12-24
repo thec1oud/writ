@@ -173,6 +173,30 @@ func TestAuthorising(t *testing.T) {
 		require.ErrorContains(t, err, "the policy baz failed to evaluate")
 	})
 
+	t.Run("an action on a step is judged in its plan's environment", func(t *testing.T) {
+		// GIVEN environments foo of tier production and bar of tier staging
+		made := trustroottest.NewWorld(t)
+		made.AddEnvironment("foo", trustroot.Production)
+		made.AddEnvironment("bar", trustroot.Staging)
+		// AND a policy permitting baz everything in bar
+		made.AddPerson(t, "baz")
+		permitAll(made, "corge", "baz", "bar")
+		root := made.Root(t)
+		// AND a plan for foo with a step qux
+		stepped := newPlan("foo", map[string]plan.Step{"qux": exec("qux", "thud")})
+		// AND each action on a step, one case each:
+		//   retry, skip, decide, open-gate
+		for _, verb := range []action.Action{action.Retry, action.Skip, action.Decide, action.OpenGate} {
+			t.Run(string(verb), func(t *testing.T) {
+				// WHEN baz asks for it on qux, naming the environment bar
+				_, err := policy.Authorise(root, policy.Request{Principal: "baz", Action: verb, Environment: "bar", Plan: stepped, Step: "qux"}, now)
+
+				// THEN it is refused, naming the plan's environment
+				require.ErrorContains(t, err, `the plan is for the environment "foo"`)
+			})
+		}
+	})
+
 	t.Run("a refusal names the reason the forbidding policy gives", func(t *testing.T) {
 		// GIVEN a policy permitting foo to freeze environment bar
 		made := trustroottest.NewWorld(t)
@@ -351,6 +375,29 @@ func TestApprovalsNeeded(t *testing.T) {
 		require.True(t, decision.Solo)
 	})
 
+	t.Run("a decision reports solo: true only where it let fewer than two people suffice", func(t *testing.T) {
+		// GIVEN an environment foo of tier production, whose trust root sets solo: true
+		made := trustroottest.NewWorld(t)
+		made.AddEnvironment("foo", trustroot.Production)
+		environment := made.Document.Environments["foo"]
+		environment.Solo = true
+		made.Document.Environments["foo"] = environment
+		people := approvers(t, made, "bar", "baz", "qux")
+		permitAll(made, "corge", "bar", "foo")
+		root := made.Root(t)
+		// AND a plan whose authorship is signed by bar, approved by baz and qux
+		count, err := policy.Approvals(root, "foo", people["bar"], []policy.Signature{people["baz"], people["qux"]}, now)
+		require.NoError(t, err)
+
+		// WHEN bar applies it
+		decision, err := policy.Authorise(root, applying("bar", "foo", newPlan("foo", nil), count), now)
+
+		// THEN it is allowed
+		require.NoError(t, err)
+		// AND the decision does not report solo: true
+		require.False(t, decision.Solo)
+	})
+
 	t.Run("outside production one approval suffices, and it may be the author's", func(t *testing.T) {
 		// GIVEN an environment foo of each tier, one case each:
 		//   staging, testing, development, local, other
@@ -405,13 +452,17 @@ func TestApprovalsNeeded(t *testing.T) {
 		made.Document.Policies["grault"] = `@reason("production approvals are hardware-backed") forbid (principal, action == Writ::Action::"apply", resource in Writ::Tier::"production") when { context.approvals.hardware_others < 2 };`
 		// AND environments foo and bar of tier production, bar added in a later trust root
 		made.AddEnvironment("foo", trustroot.Production)
-		made.AddEnvironment("bar", trustroot.Production)
 		people := approvers(t, made, "baz", "qux", "quux", "applier")
+		first := made.Root(t)
+		made.Document.Version = 2
+		made.AddEnvironment("bar", trustroot.Production)
 		permitAll(made, "corge", "applier", "bar")
-		root := made.Root(t)
+		root, err := first.Rotate(made.SignedBy(t, "fred", "garply"))
+		require.NoError(t, err)
 		// AND a plan for bar approved with software keys only
 		count, err := policy.Approvals(root, "bar", people["baz"], []policy.Signature{people["qux"], people["quux"]}, now)
 		require.NoError(t, err)
+		require.Equal(t, 2, count.Others)
 
 		// WHEN the approvals are counted for bar
 		_, err = policy.Authorise(root, applying("applier", "bar", newPlan("bar", nil), count), now)
@@ -492,7 +543,8 @@ func TestApprovalsNeeded(t *testing.T) {
 		made := trustroottest.NewWorld(t)
 		made.AddEnvironment("foo", trustroot.Testing)
 		made.Document.Policies["grault"] = `forbid (principal, action == Writ::Action::"apply", resource in Writ::Environment::"foo") when { context.approvals.hardware < 1 };`
-		people := approvers(t, made, "bar", "baz", "qux")
+		people := approvers(t, made, "bar", "baz", "qux", "applier")
+		permitAll(made, "corge", "applier", "foo")
 		identity := made.Document.Identities["baz"]
 		identity.Keys[0].Storage = trustroot.TPM
 		made.Document.Identities["baz"] = identity
@@ -508,6 +560,12 @@ func TestApprovalsNeeded(t *testing.T) {
 		require.Equal(t, 2, count.People)
 		require.Equal(t, 1, count.Hardware)
 		require.Equal(t, 1, count.HardwareOthers)
+		_, withBaz := policy.Authorise(root, applying("applier", "foo", newPlan("foo", nil), count), now)
+		require.NoError(t, withBaz)
+		alone, err := policy.Approvals(root, "foo", people["qux"], []policy.Signature{people["bar"]}, now)
+		require.NoError(t, err)
+		_, withoutBaz := policy.Authorise(root, applying("applier", "foo", newPlan("foo", nil), alone), now)
+		require.ErrorContains(t, withoutBaz, "forbidden by grault")
 	})
 }
 

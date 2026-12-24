@@ -51,8 +51,9 @@ type Request struct {
 
 // Decision is an allowed request's outcome.
 type Decision struct {
-	// Solo reports that solo: true was applied: one person sufficed in
-	// production.
+	// Solo reports that solo: true was applied: the plan's action was
+	// allowed in production with fewer than two people other than its
+	// author, which every plan shows (ADR 0039).
 	Solo bool
 }
 
@@ -60,21 +61,32 @@ type Decision struct {
 type Refusal struct {
 	Request Request
 	Reasons []string
+	// cause is the error a refusal comes from, such as an
+	// *trustroot.ExpiredError, if any.
+	cause error
 }
 
 func (refusal *Refusal) Error() string {
-	where := refusal.Request.Environment
-	if where == "" {
-		where = "the trust root"
+	where := ""
+	if refusal.Request.Environment != "" {
+		where = fmt.Sprintf(" in %q", refusal.Request.Environment)
 	}
-	return fmt.Sprintf("%s may not %s in %q: %s", refusal.Request.Principal, refusal.Request.Action, where, strings.Join(refusal.Reasons, "; "))
+	return fmt.Sprintf("%s may not %s%s: %s", refusal.Request.Principal, refusal.Request.Action, where, strings.Join(refusal.Reasons, "; "))
 }
+
+// Unwrap returns the error the refusal comes from, if any.
+func (refusal *Refusal) Unwrap() error { return refusal.cause }
 
 func refused(request Request, reasons ...string) error {
 	return &Refusal{Request: request, Reasons: reasons}
 }
 
-// planActions are the actions whose context holds a plan's approvals.
+// soloEnvironment reports whether one person may approve production there.
+func soloEnvironment(environment trustroot.Environment) bool {
+	return environment.Tier == trustroot.Production && environment.Solo
+}
+
+// planAction reports whether an action's context holds a plan's approvals.
 func planAction(verb action.Action) bool {
 	return verb == action.Apply || verb == action.Resume || verb == action.RollBack
 }
@@ -86,7 +98,7 @@ func planAction(verb action.Action) bool {
 // glass too.
 func Authorise(root trustroot.Root, request Request, now time.Time) (Decision, error) {
 	if err := root.Expired(now); err != nil {
-		return Decision{}, refused(request, err.Error())
+		return Decision{}, &Refusal{Request: request, Reasons: []string{err.Error()}, cause: err}
 	}
 	if !request.Action.Valid() {
 		return Decision{}, refused(request, fmt.Sprintf("%q is not an action of the policy", request.Action))
@@ -129,7 +141,7 @@ func Authorise(root trustroot.Root, request Request, now time.Time) (Decision, e
 			return Decision{}, refused(request, "the plan installs an artifact under break-glass, which needs break-glass as well: "+err.Error())
 		}
 	}
-	solo := planAction(request.Action) && environment.Tier == trustroot.Production && environment.Solo
+	solo := planAction(request.Action) && soloEnvironment(environment) && request.Approvals.Others < 2
 	return Decision{Solo: solo}, nil
 }
 
@@ -249,11 +261,8 @@ func (world *entities) resources(request Request, environment trustroot.Environm
 	}
 	switch {
 	case planAction(request.Action):
-		if request.Plan == nil {
-			return nil, empty, fmt.Errorf("a request to %s names its plan", request.Action)
-		}
-		if request.Plan.Environment != request.Environment {
-			return nil, empty, fmt.Errorf("the plan is for %q", request.Plan.Environment)
+		if err := planFor(request); err != nil {
+			return nil, empty, err
 		}
 		ids := make([]string, 0, len(request.Plan.Steps))
 		for id := range request.Plan.Steps {
@@ -274,13 +283,13 @@ func (world *entities) resources(request Request, environment trustroot.Environm
 				"people": types.Long(count.People), "others": types.Long(count.Others),
 				"hardware": types.Long(count.Hardware), "hardware_others": types.Long(count.HardwareOthers),
 			}),
-			"solo":        types.Boolean(environment.Tier == trustroot.Production && environment.Solo),
+			"solo":        types.Boolean(soloEnvironment(environment)),
 			"break_glass": types.Boolean(breakGlassPlan(request.Plan)),
 		})
 		return resources, context, nil
 	case request.Action.OnStep():
-		if request.Plan == nil {
-			return nil, empty, fmt.Errorf("a request to %s names its plan", request.Action)
+		if err := planFor(request); err != nil {
+			return nil, empty, err
 		}
 		step, known := request.Plan.Steps[request.Step]
 		if !known {
@@ -294,8 +303,21 @@ func (world *entities) resources(request Request, environment trustroot.Environm
 	return []types.EntityUID{environmentUID}, empty, nil
 }
 
+// planFor refuses a request that names no plan, or a plan for another
+// environment than the one it is judged in.
+func planFor(request Request) error {
+	if request.Plan == nil {
+		return fmt.Errorf("a request to %s names its plan", request.Action)
+	}
+	if request.Plan.Environment != request.Environment {
+		return fmt.Errorf("the plan is for the environment %q", request.Plan.Environment)
+	}
+	return nil
+}
+
 // profileAllowed refuses a step whose profile its environment does not list
-// (ADR 0057); built-in steps run under the built-in profile.
+// (ADR 0062); built-in steps, and only they, run under the built-in profile
+// (ADR 0057).
 func profileAllowed(id string, step plan.Step, environment trustroot.Environment) error {
 	if step.Kind.BuiltIn() && step.Profile == plan.BuiltInProfile {
 		return nil
@@ -310,7 +332,7 @@ func (world *entities) step(id string, step plan.Step, environment types.EntityU
 	uid := types.NewEntityUID(trustroot.StepType, types.String(id))
 	var envSecrets []types.Value
 	for _, delivery := range step.Secrets {
-		if delivery.Form == "env" {
+		if delivery.Form == plan.Variable {
 			envSecrets = append(envSecrets, types.String(delivery.Secret))
 		}
 	}
