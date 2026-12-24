@@ -269,7 +269,7 @@ func VerifyEvent(envelope Envelope, keys []ssh.PublicKey) (VerifiedEvent, error)
 		// An event carries an envelope as Bytes writes it, so that the
 		// event's bytes have one form.
 		if read, written := *each.read, envelope.toJSON(); !sameEnvelope(read, written) {
-			return VerifiedEvent{}, fmt.Errorf("the journal event's %s is not written as writ writes an envelope: standard base64, the key's fingerprint as its keyid", each.name)
+			return VerifiedEvent{}, fmt.Errorf("the journal event's %s is not written as writ writes an envelope: standard base64, and no member DSSE does not define", each.name)
 		}
 		*each.into = &envelope
 	}

@@ -124,7 +124,8 @@ func (envelope Envelope) Bytes() []byte {
 
 // Digest is the SHA-256 of the envelope's bytes as Bytes writes them,
 // signatures included: how a journal event is named in the chain
-// (ADR 0066).
+// (ADR 0066). It is the hash of an event's stored bytes only where they are
+// as Bytes writes them, which the journal checks.
 func (envelope Envelope) Digest() plan.Digest { return plan.DigestOf(envelope.Bytes()) }
 
 // PayloadDigest is the SHA-256 of the envelope's payload, which names what

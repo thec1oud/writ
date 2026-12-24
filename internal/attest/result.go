@@ -118,9 +118,10 @@ type resultJSON struct {
 	Truncated   bool      `json:"truncated"`
 }
 
-// Output cuts a step's masked output for a record: its last OutputLimit
-// bytes, with each byte sequence that is not UTF-8 replaced by U+FFFD, and
-// whether anything was cut.
+// Output cuts a step's masked output for a record: at most its last
+// OutputLimit bytes, with each byte that begins no UTF-8 character replaced
+// by U+FFFD and a character the cut went through left out, and whether
+// anything was cut.
 func Output(masked []byte) (string, bool) {
 	var valid strings.Builder
 	valid.Grow(len(masked))
