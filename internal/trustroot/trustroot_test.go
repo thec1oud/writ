@@ -8,7 +8,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/thec1oud/writ/internal/action"
 	"github.com/thec1oud/writ/internal/plan"
+	"github.com/thec1oud/writ/internal/policy"
 	"github.com/thec1oud/writ/internal/signer"
 	"github.com/thec1oud/writ/internal/trustroot"
 	"github.com/thec1oud/writ/internal/trustroot/trustroottest"
@@ -557,15 +559,35 @@ func sortedKeys(keys []trustroot.Key) []trustroot.Key {
 
 func TestExpiry(t *testing.T) {
 	t.Run("an expired trust root allows nothing but its own replacement", func(t *testing.T) {
-		t.Skip("drafted: an expired trust root allows nothing but its replacement")
-
 		// GIVEN a held trust root foo that expired at bar
+		made := trustroottest.NewWorld(t)
+		bar := trustroottest.Epoch.Add(time.Hour)
+		made.Document.Expires = plan.Time{Time: bar}
+		made.AddPerson(t, "baz")
+		made.Document.Policies["qux"] = `permit (principal == Writ::Person::"baz", action, resource);`
+		foo := trustroottest.Load(t, made.SignedBy(t, "fred", "garply"))
 		// AND a clock reading after bar
+		now := bar.Add(time.Second)
+		stepped := &plan.Plan{Environment: "xyzzy", Steps: map[string]plan.Step{"quux": {Kind: plan.Exec, Profile: "thud"}}}
 
 		// WHEN each action of the policy is asked for
+		for _, verb := range action.All() {
+			request := policy.Request{Principal: "baz", Action: verb, Environment: "xyzzy", Plan: stepped, Step: "quux", Approvals: policy.Count{People: 2, Others: 2}}
+			if verb == action.ProposeTrustRoot {
+				request.Environment = ""
+			}
+			_, err := policy.Authorise(foo, request, now)
 
-		// THEN every action is refused, naming the expiry
+			// THEN every action is refused, naming the expiry
+			require.ErrorContains(t, err, "trust root version 1 expired at 2026-01-01T01:00:00Z", verb)
+		}
+		require.Error(t, foo.Expired(now))
 		// AND only offering a new trust root is allowed
+		made.Document.Version = 2
+		made.Document.Expires = trustroottest.Expires
+		next, err := foo.Rotate(made.SignedBy(t, "fred", "garply"))
+		require.NoError(t, err)
+		require.NoError(t, next.Expired(now))
 	})
 }
 
