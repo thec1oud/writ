@@ -71,7 +71,9 @@ pinned, against a Cedar schema of its own**, kept in writ's code, namespace
 revoke, judged by when the host first saw it (ADR 0040), and Cedar permits
 that person `approve` in the environment. Each person counts once, however
 many approvals or keys they used; the author is whoever signed the plan's
-authorship (ADR 0046).
+authorship (ADR 0046). For `roll-back`, the plan is the rollback plan, and
+its approvals and author are those of the forward plan that carries its hash
+(ADR 0028).
 
 **writ's defaults are `forbid` policies built into writ**, added to every
 trust root's own, so a trust root can add requirements and never remove one:
@@ -107,7 +109,8 @@ ADR 0057 allows.
 every controller: strictly, against writ's schema; and every entity a policy
 names must be one the trust root holds, a tier, or the trust root, which
 catches the misspelt names the validator does not. writ's defaults are
-validated the same way, by tests. A refusal names each policy that forbade,
+validated the same way when writ starts, which refuses to start with a
+default that does not validate. A refusal names each policy that forbade,
 with its `@reason` annotation where it has one, and for the approval defaults
 how many approvals were counted and how many more are needed.
 

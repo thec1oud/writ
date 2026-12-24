@@ -78,7 +78,11 @@ digits; `writ init` pins that and the version's number (ADR 0047).
   kept as its JSON object and read by the verifiers (ADR 0051);
 - `release`: the rule `writ-target`'s own releases must meet (ADR 0050);
 - `revocations`: each a `key`, a `reason`, and optionally the time it is
-  revoked `from` (ADR 0040), sorted by key;
+  revoked `from` (ADR 0040), sorted by key. A revocation holds for the key
+  wherever the document names it: an identity's, a host's, a break-glass
+  key or a key of an `ssh` rule. A Sigstore signer has no lasting key: it is
+  revoked by a rotation that narrows or removes the rule that names it, which
+  is what ADR 0051's check of revocations comes to for a `sigstore` rule;
 - `policies`: the Cedar policies, by a name each, each the text of one policy
   (ADR 0063).
 

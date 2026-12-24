@@ -134,7 +134,7 @@ with every member written and none other accepted:
 | `action` | `inspect`, `apply`, `resume`, `retry`, `skip`, `decide`, `open-gate`, `roll-back`, `unlock`, `freeze` or `thaw` |
 | `host` | the host the request is for: no other host accepts it |
 | `environment` | the environment acted in |
-| `run`, `plan`, `epoch` | set for a run's actions (`apply`, `resume`, `retry`, `skip`, `decide`, `open-gate`, `roll-back`), with an epoch from 1 to 2^53−1; optional for `inspect`; empty, and 0, otherwise |
+| `run`, `plan`, `epoch` | set for a run's actions (`apply`, `resume`, `retry`, `skip`, `decide`, `open-gate`, `roll-back`), with an epoch from 1 to 2^53−1; for `unlock`, the run whose lease it releases, with no plan and an epoch of 0; optional for `inspect`; empty, and 0, otherwise |
 | `step` | the plan's step id, for `retry`, `skip`, `decide` and `open-gate` only |
 | `reason` | required, not blank, for `apply`, `skip`, `decide`, `roll-back`, `unlock`, `freeze` and `thaw`; empty otherwise |
 | `nonce` | 32 random bytes, new for every request |

@@ -54,8 +54,10 @@ checked (ADR 0057):
 - `run`, `plan` (the plan's hash, `sha256:` and 64 lowercase hex digits) and
   `epoch`, the lease epoch, an integer up to 2^53−1 (ADR 0026): set for the
   actions of a run (`apply`, `resume`, `retry`, `skip`, `decide`,
-  `open-gate`, `roll-back`), with an epoch of at least 1; may be set for
-  `inspect`, to read a run's results; empty, and an epoch of 0, for the rest;
+  `open-gate`, `roll-back`), with an epoch of at least 1; for `unlock`, the
+  run whose lease it releases (ADR 0026), with no plan and an epoch of 0;
+  may be set for `inspect`, to read a run's results; empty, and an epoch of
+  0, for the rest;
 - `step`: the plan's step id, for `retry`, `skip`, `decide` and `open-gate`,
   and empty for every other action;
 - `reason`: required, not blank, for `apply`, `skip`, `decide`, `roll-back`,
@@ -72,7 +74,9 @@ payload by the same rules (ADR 0061), and returns the key that signed it.
 
 **A host**, when `writ-target` is built, then refuses, in addition to
 ADR 0037's checks, a request whose `host` is not its own name, and a request
-whose principal is not the identity that holds the signing key.
+whose principal is not the identity that holds the signing key; and, as
+ADR 0026 says, an epoch higher than the highest it has seen for the
+environment unless the principal may `apply` there, whatever the action.
 
 **Delivering a trust root is not a request of this format.** It is decided
 with `writ-target`'s protocol, which also carries what requests name only by
