@@ -11,12 +11,15 @@ import (
 	json "encoding/json/v2"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/ssh"
 
+	"github.com/thec1oud/writ/internal/action"
 	"github.com/thec1oud/writ/internal/attest"
 	"github.com/thec1oud/writ/internal/canonical"
 	"github.com/thec1oud/writ/internal/plan"
@@ -537,14 +540,20 @@ func TestVerifyingEnvelopes(t *testing.T) {
 	})
 
 	t.Run("a request envelope is never accepted as an approval, nor an approval as a request", func(t *testing.T) {
-		t.Skip("drafted: never confuses a request with an approval")
-
 		// GIVEN a signed request foo and an approval bar, by the same key
+		by := newKey(t)
+		data := planBytes(t)
+		foo := makeRequest(t, requestFields(action.Apply), by)
+		bar := approve(t, data, by, attest.Terms{Reason: "baz"})
 
 		// WHEN foo is verified as an approval
+		_, asApproval := attest.VerifyApproval(foo, load(t, data), publicKeys(by))
 		// AND bar is verified as a request
+		_, asRequest := attest.VerifyRequest(bar, publicKeys(by))
 
 		// THEN both are refused, naming the namespace each was signed in
+		require.ErrorContains(t, asApproval, `"request@writ.thec1oud.uk"`)
+		require.ErrorContains(t, asRequest, `"approval@writ.thec1oud.uk"`)
 	})
 
 	t.Run("an envelope whose payload is not an in-toto Statement is refused", func(t *testing.T) {
@@ -699,112 +708,245 @@ func TestVerifyingEnvelopes(t *testing.T) {
 	})
 }
 
+// requestFields returns fields valid for action.
+func requestFields(verb action.Action) attest.RequestFields {
+	fields := attest.RequestFields{
+		Principal: "foo", Action: verb, Host: "bar", Environment: "baz",
+		Time: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+	}
+	if verb.OfRun() {
+		fields.Run, fields.Plan, fields.Epoch = "qux", plan.DigestOf([]byte("plan")), 1
+	}
+	if verb.OnStep() {
+		fields.Step = "quux"
+	}
+	if verb.NeedsReason() {
+		fields.Reason = "corge"
+	}
+	return fields
+}
+
+// requested are the actions a host is asked to perform.
+var requested = []action.Action{
+	action.Inspect, action.Apply, action.Resume, action.Retry, action.Skip, action.Decide,
+	action.OpenGate, action.RollBack, action.Unlock, action.Freeze, action.Thaw,
+}
+
+func makeRequest(t *testing.T, fields attest.RequestFields, by key) attest.Envelope {
+	t.Helper()
+	envelope, err := attest.Request(context.Background(), fields, by)
+	require.NoError(t, err)
+	return envelope
+}
+
 func TestSigningRequests(t *testing.T) {
 	t.Run("a request holds every field a host checks", func(t *testing.T) {
-		t.Skip("drafted: a request holds every field a host checks")
-
 		// GIVEN the principal foo, the action skip, the host bar, the
 		// environment baz, the run qux, a plan hash, the lease epoch 1, the
 		// step quux and the reason corge
+		hash := plan.DigestOf([]byte("plan"))
+		grault := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+		fields := attest.RequestFields{
+			Principal: "foo", Action: action.Skip, Host: "bar", Environment: "baz", Run: "qux",
+			Plan: hash, Epoch: 1, Step: "quux", Reason: "corge", Time: grault,
+		}
+		signedBy := newKey(t)
 
 		// WHEN a request is made and signed at the time grault
-		// request, err := attest.Request(ctx, fields, signer)
+		envelope := makeRequest(t, fields, signedBy)
 
 		// THEN its payload holds each of those values
+		payload := document(t, payloadOf(t, envelope))
+		require.Equal(t, map[string]any{
+			"writ_request": float64(1), "principal": "foo", "action": "skip", "host": "bar",
+			"environment": "baz", "run": "qux", "plan": string(hash), "epoch": float64(1),
+			"step": "quux", "reason": "corge", "nonce": payload["nonce"], "time": "2026-01-02T03:04:05Z",
+		}, payload)
 		// AND a nonce of 32 bytes, as 64 lowercase hex digits, and grault
+		require.Regexp(t, `^[0-9a-f]{64}$`, payload["nonce"])
+		verified, err := attest.VerifyRequest(envelope, publicKeys(signedBy))
+		require.NoError(t, err)
+		require.Equal(t, fields, verified.RequestFields)
+		require.Equal(t, payload["nonce"], verified.Nonce)
+		require.Equal(t, signer.Fingerprint(signedBy.public), verified.Signer.Fingerprint)
 	})
 
 	t.Run("two requests never share a nonce", func(t *testing.T) {
-		t.Skip("drafted: gives every request a fresh nonce")
-
 		// GIVEN the same fields foo
+		foo := requestFields(action.Freeze)
+		by := newKey(t)
 
 		// WHEN two requests are made from foo
+		first := document(t, payloadOf(t, makeRequest(t, foo, by)))
+		second := document(t, payloadOf(t, makeRequest(t, foo, by)))
 
 		// THEN their nonces differ
+		require.NotEqual(t, first["nonce"], second["nonce"])
 	})
 
 	t.Run("a request for an action no host is asked to perform cannot be made", func(t *testing.T) {
-		t.Skip("drafted: refuses a request for an action hosts do not perform")
-
 		// GIVEN each action, one case each:
 		//   foo, which is not one of the policy's actions,
 		//   plan, approve, propose-trust-root and break-glass, which are
 		//   authorised from attestations, never requested of a host
+		for _, verb := range []action.Action{"foo", action.Plan, action.Approve, action.ProposeTrustRoot, action.BreakGlass} {
+			t.Run(string(verb), func(t *testing.T) {
+				by := &counting{Signer: newKey(t)}
 
-		// WHEN a request for it is made
+				// WHEN a request for it is made
+				_, err := attest.Request(context.Background(), requestFields(verb), by)
 
-		// THEN it is refused
-		// AND nothing is signed
+				// THEN it is refused
+				require.ErrorContains(t, err, `"`+string(verb)+`"`)
+				// AND nothing is signed
+				require.Zero(t, by.count)
+			})
+		}
 	})
 
 	t.Run("a request for a run's action names the run, the plan and an epoch", func(t *testing.T) {
-		t.Skip("drafted: refuses a run's action without its run, plan or epoch")
-
 		// GIVEN each of apply, resume, retry, skip, decide, open-gate and
 		// roll-back, with fields foo missing, one case each:
 		//   the run,
 		//   the plan,
 		//   an epoch of at least 1
+		for _, verb := range []action.Action{action.Apply, action.Resume, action.Retry, action.Skip, action.Decide, action.OpenGate, action.RollBack} {
+			for field, remove := range map[string]func(*attest.RequestFields){
+				"run":   func(fields *attest.RequestFields) { fields.Run = "" },
+				"plan":  func(fields *attest.RequestFields) { fields.Plan = "" },
+				"epoch": func(fields *attest.RequestFields) { fields.Epoch = 0 },
+			} {
+				t.Run(string(verb)+" without its "+field, func(t *testing.T) {
+					foo := requestFields(verb)
+					remove(&foo)
 
-		// WHEN a request is made
+					// WHEN a request is made
+					_, err := attest.Request(context.Background(), foo, newKey(t))
 
-		// THEN it is refused, naming the field
+					// THEN it is refused, naming the field
+					require.ErrorContains(t, err, field)
+				})
+			}
+		}
 	})
 
 	t.Run("only inspect and a run's actions may name a run", func(t *testing.T) {
-		t.Skip("drafted: refuses a run, a plan or an epoch outside a run's actions and inspect")
-
 		// GIVEN each of unlock, freeze and thaw, with a run foo, one case each:
 		//   a run, a plan, an epoch
+		for _, verb := range []action.Action{action.Unlock, action.Freeze, action.Thaw} {
+			for field, add := range map[string]func(*attest.RequestFields){
+				"run":   func(fields *attest.RequestFields) { fields.Run = "foo" },
+				"plan":  func(fields *attest.RequestFields) { fields.Plan = plan.DigestOf([]byte("plan")) },
+				"epoch": func(fields *attest.RequestFields) { fields.Epoch = 1 },
+			} {
+				t.Run(string(verb)+" with a "+field, func(t *testing.T) {
+					fields := requestFields(verb)
+					add(&fields)
+
+					// WHEN each request is made
+					_, err := attest.Request(context.Background(), fields, newKey(t))
+
+					// THEN it is refused
+					require.ErrorContains(t, err, "names no run, plan or epoch")
+				})
+			}
+		}
 		// AND an inspect request naming the run foo and its plan
+		inspect := requestFields(action.Inspect)
+		inspect.Run, inspect.Plan = "foo", plan.DigestOf([]byte("plan"))
 
-		// WHEN each request is made
+		// WHEN it is made
+		_, err := attest.Request(context.Background(), inspect, newKey(t))
 
-		// THEN only the inspect request is made
+		// THEN it is made
+		require.NoError(t, err)
 	})
 
 	t.Run("a step is named by exactly the actions that act on one", func(t *testing.T) {
-		t.Skip("drafted: requires a step of retry, skip, decide and open-gate, and refuses one elsewhere")
-
 		// GIVEN, one case each:
 		//   each of retry, skip, decide and open-gate without a step,
 		//   each other action with the step foo
+		for _, verb := range requested {
+			t.Run(string(verb), func(t *testing.T) {
+				fields := requestFields(verb)
+				if verb.OnStep() {
+					fields.Step = ""
+				} else {
+					fields.Step = "foo"
+				}
 
-		// WHEN a request is made
+				// WHEN a request is made
+				_, err := attest.Request(context.Background(), fields, newKey(t))
 
-		// THEN it is refused, naming the step
+				// THEN it is refused, naming the step
+				require.ErrorContains(t, err, "step")
+			})
+		}
 	})
 
 	t.Run("a reason is given for exactly the actions that change something", func(t *testing.T) {
-		t.Skip("drafted: requires a reason of apply, skip, decide, roll-back, unlock, freeze and thaw, and refuses one elsewhere")
-
 		// GIVEN, one case each:
 		//   each of apply, skip, decide, roll-back, unlock, freeze and thaw
 		//   with no reason, or a blank one,
 		//   each of inspect, resume, retry and open-gate with the reason foo
+		for _, verb := range requested {
+			reasons := []string{"foo"}
+			if verb.NeedsReason() {
+				reasons = []string{"", " \t"}
+			}
+			for _, reason := range reasons {
+				t.Run(string(verb)+" "+strconv.Quote(reason), func(t *testing.T) {
+					fields := requestFields(verb)
+					fields.Reason = reason
 
-		// WHEN a request is made
+					// WHEN a request is made
+					_, err := attest.Request(context.Background(), fields, newKey(t))
 
-		// THEN it is refused, naming the reason
+					// THEN it is refused, naming the reason
+					require.ErrorContains(t, err, "reason")
+				})
+			}
+		}
 	})
 
 	t.Run("a request is accepted only as it was signed", func(t *testing.T) {
-		t.Skip("drafted: verifies a request and reads only its verified payload")
-
 		// GIVEN a request foo signed by bar
+		bar := newKey(t)
+		fields := requestFields(action.Apply)
+		foo := makeRequest(t, fields, bar)
+		payload := payloadOf(t, foo)
 		// AND copies of foo, one case each:
 		//   signed by baz,
 		//   with a payload not in canonical form,
 		//   with an unknown member qux,
 		//   with a field broken after signing, such as a nonce of 31 bytes,
 		//   with an epoch beyond 2^53-1
+		baz := newKey(t)
+		nonce := document(t, payload)["nonce"].(string)
+		for name, testCase := range map[string]struct {
+			envelope attest.Envelope
+			refusal  string
+		}{
+			"signed by baz":              {makeRequest(t, fields, baz), signer.Fingerprint(baz.public)},
+			"not in canonical form":      {signed(t, bar, signer.Request, attest.RequestPayloadType, append([]byte(" "), payload...), ""), "canonical"},
+			"with an unknown member qux": {signed(t, bar, signer.Request, attest.RequestPayloadType, bytes.Replace(payload, []byte(`"reason"`), []byte(`"qux":1,"reason"`), 1), ""), `"qux"`},
+			"with a nonce of 31 bytes":   {signed(t, bar, signer.Request, attest.RequestPayloadType, bytes.Replace(payload, []byte(nonce), []byte(nonce[:62]), 1), ""), "nonce"},
+			"with an epoch beyond 2^53-1": {signed(t, bar, signer.Request, attest.RequestPayloadType,
+				bytes.Replace(payload, []byte(`"epoch":1`), []byte(`"epoch":9007199254740992`), 1), ""), "2^53-1"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN each is verified against bar's key
+				_, err := attest.VerifyRequest(testCase.envelope, publicKeys(bar))
 
-		// WHEN each is verified against bar's key
-		// request, err := attest.VerifyRequest(envelope, keys)
-
-		// THEN only foo is accepted, with every field it was made with
+				// THEN only foo is accepted, with every field it was made with
+				require.ErrorContains(t, err, testCase.refusal)
+			})
+		}
+		verified, err := attest.VerifyRequest(foo, publicKeys(bar))
+		require.NoError(t, err)
+		require.Equal(t, fields, verified.RequestFields)
 		// AND bar as its signer
+		require.Equal(t, signer.Fingerprint(bar.public), verified.Signer.Fingerprint)
 	})
 }
 
