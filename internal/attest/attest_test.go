@@ -717,6 +717,9 @@ func requestFields(verb action.Action) attest.RequestFields {
 	if verb.OfRun() {
 		fields.Run, fields.Plan, fields.Epoch = "qux", plan.DigestOf([]byte("plan")), 1
 	}
+	if verb == action.Unlock {
+		fields.Run = "qux"
+	}
 	if verb.OnStep() {
 		fields.Step = "quux"
 	}
@@ -830,10 +833,10 @@ func TestSigningRequests(t *testing.T) {
 		}
 	})
 
-	t.Run("only inspect and a run's actions may name a run", func(t *testing.T) {
-		// GIVEN each of unlock, freeze and thaw, with a run foo, one case each:
+	t.Run("only inspect, unlock and a run's actions may name a run", func(t *testing.T) {
+		// GIVEN each of freeze and thaw, with a run foo, one case each:
 		//   a run, a plan, an epoch
-		for _, verb := range []action.Action{action.Unlock, action.Freeze, action.Thaw} {
+		for _, verb := range []action.Action{action.Freeze, action.Thaw} {
 			for field, add := range map[string]func(*attest.RequestFields){
 				"run":   func(fields *attest.RequestFields) { fields.Run = "foo" },
 				"plan":  func(fields *attest.RequestFields) { fields.Plan = plan.DigestOf([]byte("plan")) },
@@ -860,6 +863,40 @@ func TestSigningRequests(t *testing.T) {
 
 		// THEN it is made
 		require.NoError(t, err)
+	})
+
+	t.Run("an unlock names the run whose lease it releases, and no plan or epoch", func(t *testing.T) {
+		// GIVEN unlock requests, one case each:
+		//   naming no run,
+		//   naming the run foo and a plan,
+		//   naming the run foo and an epoch
+		for name, change := range map[string]func(*attest.RequestFields){
+			"naming no run":                   func(fields *attest.RequestFields) { fields.Run = "" },
+			"naming the run foo and a plan":   func(fields *attest.RequestFields) { fields.Run, fields.Plan = "foo", plan.DigestOf([]byte("plan")) },
+			"naming the run foo and an epoch": func(fields *attest.RequestFields) { fields.Run, fields.Epoch = "foo", 1 },
+		} {
+			t.Run(name, func(t *testing.T) {
+				fields := requestFields(action.Unlock)
+				change(&fields)
+
+				// WHEN each request is made
+				_, err := attest.Request(context.Background(), fields, newKey(t))
+
+				// THEN it is refused, naming the run
+				require.ErrorContains(t, err, "names the run whose lease it releases")
+			})
+		}
+		// AND an unlock request naming the run foo alone
+		unlock := requestFields(action.Unlock)
+		unlock.Run = "foo"
+		by := newKey(t)
+
+		// WHEN it is made and verified
+		verified, err := attest.VerifyRequest(makeRequest(t, unlock, by), publicKeys(by))
+
+		// THEN it names foo
+		require.NoError(t, err)
+		require.Equal(t, "foo", verified.Run)
 	})
 
 	t.Run("a step is named by exactly the actions that act on one", func(t *testing.T) {

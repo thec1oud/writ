@@ -48,7 +48,8 @@ type RequestFields struct {
 	Host string
 	// Environment is the environment acted in.
 	Environment string
-	// Run is the run acted on, for a run's actions and optionally inspect.
+	// Run is the run acted on, for a run's actions and unlock, and
+	// optionally inspect.
 	Run string
 	// Plan is the run's plan, by its hash.
 	Plan plan.Digest
@@ -227,6 +228,10 @@ func checkRun(fields RequestFields) error {
 		}
 		if fields.Epoch < 1 {
 			return fmt.Errorf("a request to %s carries an epoch of at least 1", verb)
+		}
+	case verb == action.Unlock:
+		if fields.Run == "" || fields.Plan != "" || fields.Epoch != 0 {
+			return fmt.Errorf("a request to %s names the run whose lease it releases, and no plan or epoch", verb)
 		}
 	case verb == action.Inspect:
 	default:
