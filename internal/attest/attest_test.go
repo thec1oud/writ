@@ -1040,3 +1040,66 @@ func TestBreakingGlass(t *testing.T) {
 		require.ErrorContains(t, err, string(baz))
 	})
 }
+
+func TestSigningTrustRoots(t *testing.T) {
+	t.Run("a trust root's envelope counts each key whose signature verifies, once", func(t *testing.T) {
+		// GIVEN the document foo
+		foo := []byte(`{"foo":1}`)
+		// AND the keys bar, baz and qux
+		bar, baz, qux := newKey(t), newKey(t), newKey(t)
+		// AND foo signed by bar twice, by baz, and by qux
+		envelope := attest.NewTrustRoot(foo)
+		for _, by := range []key{bar, bar, baz, qux} {
+			var err error
+			envelope, err = attest.SignTrustRoot(context.Background(), envelope, by)
+			require.NoError(t, err)
+		}
+		read := parse(t, string(envelope.Bytes()))
+
+		// WHEN its signers are found among bar's and baz's keys
+		signers := attest.TrustRootSigners(read, publicKeys(bar, baz))
+
+		// THEN they are bar and baz, once each
+		var fingerprints []string
+		for _, each := range signers {
+			fingerprints = append(fingerprints, each.Fingerprint)
+		}
+		require.ElementsMatch(t, []string{signer.Fingerprint(bar.public), signer.Fingerprint(baz.public)}, fingerprints)
+		// AND its document is foo
+		document, err := attest.TrustRootDocument(read)
+		require.NoError(t, err)
+		require.Equal(t, foo, document)
+	})
+
+	t.Run("a signature made for another purpose does not count for a trust root", func(t *testing.T) {
+		// GIVEN the document foo signed by bar as an approval, under the trust root's payload type
+		foo := []byte(`{"foo":1}`)
+		bar := newKey(t)
+		envelope := signed(t, bar, signer.Approval, attest.TrustRootPayloadType, foo, "")
+
+		// WHEN its signers are found
+		signers := attest.TrustRootSigners(envelope, publicKeys(bar))
+
+		// THEN there are none
+		require.Empty(t, signers)
+	})
+
+	t.Run("an envelope of another payload type, or with no signature, is no trust root", func(t *testing.T) {
+		// GIVEN, one case each:
+		//   an approval foo,
+		//   an unsigned trust root
+		data := planBytes(t)
+		for name, envelope := range map[string]attest.Envelope{
+			"an approval":            approve(t, data, newKey(t), attest.Terms{Reason: "bar"}),
+			"an unsigned trust root": attest.NewTrustRoot([]byte(`{"foo":1}`)),
+		} {
+			t.Run(name, func(t *testing.T) {
+				// WHEN its document is read
+				_, err := attest.TrustRootDocument(envelope)
+
+				// THEN it is refused
+				require.Error(t, err)
+			})
+		}
+	})
+}
