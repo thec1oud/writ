@@ -7,10 +7,10 @@
 ## Context
 
 ADR 0009 drafts each behaviour as a test before it is written, and its example
-calls a helper from a package named `testkit`. The v0.1 drafts call fourteen
-such helpers from that one package, from the local store and the journal to a
-virtual Sigstore, an SSH server and an OCI registry, and the package was never
-made. The slices implemented so far did without it: each replaced its drafts'
+calls a helper from a package named `testkit`. The v0.1 drafts call thirteen
+such helpers from that one package, in fourteen files, from the local store
+and the journal to a virtual Sigstore, an SSH server and an OCI registry, and
+the package was never made. The slices implemented so far did without it: each replaced its drafts'
 `testkit` calls with helpers of its own, and the trust root's, which other
 packages' tests need, became `internal/trustroot/trustroottest`, imported only
 by tests.

@@ -422,8 +422,8 @@ No exception to "exactly the approved plan" exists
 
 The controller records every step before and after it runs in an
 **event-sourced journal**: one immutable object per event,
-`runs/<id>/events/<seq>`, written only if it does not already exist, so the
-store guarantees append-only order and two writers can never both write event
+`runs/<id>/events/<seq>`, or `environments/<env>/events/<seq>` for a freeze
+or a thaw, written only if it does not already exist, so the store guarantees append-only order and two writers can never both write event
 N. Stores sit behind one internal interface: a local directory for one person,
 S3-compatible storage with conditional writes for a team, Postgres for the
 server. A team bucket has versioning, write-once retention, no public access

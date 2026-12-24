@@ -15,7 +15,7 @@ signed by such a key "by the host-signed record that observed the request".
 No ADR says what a result record holds, and four parts of writ read one:
 
 - `writ-target` writes them, and returns them to any controller allowed to
-  `inspect` (ADR 0050), so a run interrupted on one machine is finished from
+  `inspect` (ADRs 0050, 0052), so a run interrupted on one machine is finished from
   another (ADR 0025);
 - the journal carries them, and `writ verify` checks them from any machine
   (ADR 0032);
@@ -34,16 +34,17 @@ A record made only for steps would leave `unlock`, `freeze`, `thaw` and
 
 ## Decision
 
-**A host makes a result record for every request whose signature it
-verified**, whatever it then decides: accepted, refused by any later check,
-or a step that ran. A request whose signature does not verify, or whose
-signer the trust root does not name, gets none: nothing in it can be
-attributed, and the host's request log notes the refusal (ADR 0037).
+**A host makes a result record for every request that verifies**: whose
+signature verifies against a key the trust root names, and whose payload
+then reads by the request format's rules (ADR 0064), whatever the host then
+decides: refused by any later check, carried out, or a step that ran. A
+request that does not verify gets none: nothing in it can be attributed, or
+read, and the host's request log notes the refusal (ADR 0037).
 
 **A result record is a DSSE envelope** with the payload type
 `https://writ.thec1oud.uk/result/v1` and exactly one signature, an SSH
 signature in the namespace `result@writ.thec1oud.uk` (ADR 0061), made with
-the host's own key, which the trust root lists for the host.
+the host's own key, which the trust root lists for the host (ADR 0062).
 
 **Its payload is writ's own JSON document**, in RFC 8785 canonical form and
 refused in any other, with every member written and no member the format
@@ -64,16 +65,20 @@ checked:
   `received`;
 - `outcome`: `done`, `failed`, `refused` or `timed-out`;
 - `check`: `passed` or `failed` when a step's check ran, and empty
-  otherwise. A step is `done` only with a passed check (ADR 0056);
+  otherwise. A step is `done` only with a passed check (ADR 0056), is never
+  `failed` with one, and holds none when `refused` or `timed-out`: a step
+  stopped at its timeout is settled by the controller, which runs its check
+  (ADR 0056);
 - `detail`: for every outcome but `done`, which check or rule failed, named
   without any part of a payload or a value (ADR 0049); empty for `done`;
-- `output`: for a step, the last 16 KiB of its output, masked on the host
-  before the record is made (ADR 0049), with any byte sequence that is not
-  UTF-8 replaced by U+FFFD; empty when no step ran;
+- `output`: for a step, at most the last 16 KiB of its output, masked on the
+  host before the record is made (ADR 0049), with each byte that begins no
+  UTF-8 character replaced by U+FFFD, and a character the cut went through
+  left out; empty when no step ran;
 - `truncated`: whether output was cut to fit.
 
 **A host keeps every record it makes**, returns each in its answer to the
-request that caused it, and returns a run's records to any later request
+request that caused it while that connection stands, and returns a run's records to any later request
 allowed to `inspect` that run. A step that is still running has no record
 yet.
 
@@ -89,11 +94,16 @@ rules (ADR 0061).
   whatever the request did.
 - A refusal is evidence too: a host's record says which check refused a
   request, under the host's key.
-- A step's journaled output is at most 16 KiB, and its earlier output stays
-  on the host.
+- A step's journaled output is at most its last 16 KiB; the rest reaches no
+  record.
 - A request costs the host one signature, even one it refuses.
 - An authenticated principal can make a host sign records of refusals; each
   is bounded by the request limits of ADR 0064.
+- A host's records grow with every request. How long a host keeps them, and
+  when a run's may go, is decided with `writ-target`'s protocol.
+- A host's own key revoked from a time has no observer but the host itself,
+  so `writ verify` reports a record signed by it as unverifiable, never as
+  valid (ADR 0040).
 
 ## Alternatives considered
 

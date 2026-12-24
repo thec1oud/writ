@@ -187,9 +187,9 @@ with every member written and none other accepted:
 | `received` | when the host first recorded the request, in UTC to the second: the time a revocation is judged by |
 | `time` | when the record was made, never before `received` |
 | `outcome` | `done`, `failed`, `refused` or `timed-out` |
-| `check` | `passed` or `failed` when a step's check ran, empty otherwise; `done` needs `passed` |
+| `check` | `passed` or `failed` when a step's check ran, empty otherwise; `done` needs `passed`, `failed` never has it, and `refused` and `timed-out` hold none |
 | `detail` | for every outcome but `done`, the check or rule that failed, never a payload or a value |
-| `output` | for a step, the last 16 KiB of its output, masked on the host, as UTF-8 |
+| `output` | for a step, at most the last 16 KiB of its output, masked on the host, each byte that begins no UTF-8 character replaced by U+FFFD |
 | `truncated` | whether the output was cut |
 
 ## Journal events
@@ -199,11 +199,12 @@ A journal event is a DSSE envelope with the payload type
 principal whose writ recorded it
 ([ADR 0066](adr/0066-the-journal-event-format.md)). A request, a result record
 or an approval it records travels inside it whole, as the envelope it was
-signed in, under its own signer, written as writ writes an envelope. Events are stored as the envelope's
-canonical JSON bytes at `runs/<run>/events/<seq>`, or for a freeze or a thaw
-at `environments/<environment>/events/<seq>`, and an event's hash is the
-SHA-256 of those bytes. Its payload is writ's own document, in canonical JSON,
-at most 256 KiB, with every member written and none other accepted:
+signed in, under its own signer, written as writ writes an envelope. Events are stored as
+the envelope's canonical JSON bytes, and refused in any other form, at
+`runs/<run>/events/<seq>`, or for a freeze or a thaw at
+`environments/<environment>/events/<seq>`, and an event's hash is the SHA-256
+of those bytes. Its payload is writ's own document, in canonical JSON, at most
+256 KiB, with every member written and none other accepted:
 
 ```json
 {
@@ -231,8 +232,8 @@ at most 256 KiB, with every member written and none other accepted:
 |---|---|---|
 | `started` | run, event 1 only | `plan`, `epoch` from 1, `reason` |
 | `approval` | run | `approval`: an approval of the run's plan that the run consumes |
-| `request` | run, environment | `request`: a request sent to a host |
-| `result` | run, environment | `result`: a host's record of a request |
+| `request` | run, environment | `request`: a request sent to a host, appended before it is sent |
+| `result` | run, environment | `result`: a host's record of a request, appended once |
 | `skipped` | run | `step`, `reason` |
 | `unknown` | run | `step` |
 | `decided` | run | `step`, `decision` (`done`, `rerun` or `end`), `reason` |

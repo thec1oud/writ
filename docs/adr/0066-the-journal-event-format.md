@@ -17,7 +17,7 @@ revoked from a time by the host record that observed its request. None of
 them says what an event holds, and four parts of writ read one: the journal,
 which appends, verifies and replays (ADR 0025); leases, whose unlock, freeze
 and thaw are journaled (ADR 0026); the API, which streams a run's events
-(ADR 0018); and the controller, which settles a run from them (ADR 0056).
+(ADRs 0018, 0034); and the controller, which settles a run from them (ADR 0056).
 
 What a host did is signed by the host (ADR 0065), and what a principal asked
 of a host by the principal (ADR 0064), but neither can sign an event: a host
@@ -38,7 +38,9 @@ it. **It carries what others signed whole**: a request, a host's result
 record or an approval travels inside the event as the envelope it was signed
 in, and keeps its own signer.
 
-**Events are stored** as the envelope's canonical JSON bytes (ADR 0061), at
+**Events are stored** as the envelope's canonical JSON bytes, as writ writes
+an envelope (ADR 0061), and an event whose stored bytes are in any other form
+is refused, so that its bytes, and its hash, have one form. They are stored at
 `runs/<run>/events/<seq>` for a run (ADR 0025), and at
 `environments/<environment>/events/<seq>` for what acts on an environment and
 no run, which is a freeze and a thaw. `seq` counts from 1, in decimal without
@@ -66,8 +68,8 @@ checked:
   says, and empty, or 0, for every other kind;
 - `request`, `result`, `approval`: the envelope its kind carries, of that
   envelope's own payload type, as the JSON object DSSE writes and in the one
-  form writ writes it (standard base64, the signing key's fingerprint as its
-  `keyid`), and `null` for every other kind.
+  form writ writes it (standard base64, and no member DSSE does not define),
+  and `null` for every other kind.
 
 **The kinds of a run's journal:**
 
@@ -76,10 +78,11 @@ checked:
 - `approval`: an `approval` the run consumes, of its plan, appended when the
   run starts for the plan's approvals and when a gate opens for a gate's
   (ADRs 0029, 0046);
-- `request`: a `request` sent to a host for this run, appended before it is
-  sent;
+- `request`: a `request` sent to a host for this run, an `inspect` that names
+  the run included, appended before it is sent; a `roll-back`'s reason is
+  the one its request carries (ADR 0064);
 - `result`: a host's `result` record of a request of this run, appended when
-  it is received, and when it is collected on resuming;
+  it is received, or when it is collected on resuming, and never twice;
 - `skipped`: the `step` skipped, and the `reason`;
 - `unknown`: the `step` that became unknown, which stops the run (ADR 0056);
 - `decided`: the unknown `step`, the `decision`, one of `done`, `rerun` and
@@ -103,9 +106,9 @@ A `reason` is required, not blank, exactly where a kind above names one.
 payload by the same rules (ADR 0061), and returns the envelopes it carries,
 unverified: the journal verifies each against the trust root, a request by
 its principal (ADR 0064), a result by its host (ADR 0065) and an approval by
-its approver (ADR 0046); refuses one that does not belong to the journal,
+its approver (ADR 0046); refuses one that does not belong to the journal:
 a request or result of another environment, or in a run's journal of another
-run, and an approval of another plan; and judges a key revoked from a time by
+run, and an approval of another plan or naming another run; and judges a key revoked from a time by
 the result record that names its request (ADR 0040). The chain, the order of
 `seq` and the store's write-once rule are the journal's to check too.
 
@@ -116,9 +119,9 @@ the result record that names its request (ADR 0040). The chain, the order of
   store and the trust root.
 - A host's records reach the journal unchanged; no one can restate what a
   host did under their own key.
-- An event that sends nothing to a host (`skipped`, `paused`, `ended`) has
-  no observer, and an event by a key revoked from a time with no host record
-  is reported unverifiable, never valid (ADR 0040).
+- An event that carries no request a host answered, such as `paused` or
+  `ended`, has no observer of its own: signed by a key revoked from a time,
+  it is reported unverifiable, never valid (ADR 0040).
 - A freeze or a thaw has a journal of its own per environment, beside the
   runs'.
 - A kind the controller needs later is added by an ADR that supersedes this
@@ -134,8 +137,9 @@ the result record that names its request (ADR 0040). The chain, the order of
 - **Events left unsigned, with only the documents they carry signed.**
   Rejected: an event that carries nothing (`paused`, `ended`) would have no
   signer, and anyone with store credentials could extend a chain.
-- **The hash over the payload only.** Rejected: re-signing an event with
-  other content would leave the chain intact, which `writ verify` must catch.
+- **The hash over the payload only.** Rejected: the same event re-signed by
+  another key would leave the chain intact, so the chain would not bind who
+  recorded each event.
 - **Carried envelopes as their stored bytes, in base64.** Rejected: an
   envelope's signatures cover its payload, not its bytes, and a JSON object
   keeps the event readable.
