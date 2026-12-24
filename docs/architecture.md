@@ -1,8 +1,9 @@
 # Architecture
 
 **Status: designed, and being built.** The spec, the plan format, the planner,
-plan rendering, and signed approvals, authorship and break-glass statements
-exist; nothing deploys yet. Each part below names the
+plan rendering, signed approvals, authorship and break-glass statements,
+signed requests, the trust root and its Cedar policy exist; nothing deploys
+yet. Each part below names the
 decision record in [adr/](adr/) that settles it. Where this page and an accepted ADR disagree, the
 ADR is right.
 
@@ -142,9 +143,11 @@ command**; it is not a daemon and opens no port
 ([ADR 0050](adr/0050-writ-target-over-a-hardened-ssh-forced-command.md)). For every
 request it:
 
-1. verifies that the **request is signed by its principal** and that Cedar
-   allows that principal the action, refusing replayed nonces
-   ([ADR 0037](adr/0037-every-request-to-a-host-is-signed-by-its-actor.md));
+1. verifies that the **request is signed by its principal**, names this host
+   as its audience, and that Cedar allows that principal the action, refusing
+   replayed nonces
+   ([ADR 0037](adr/0037-every-request-to-a-host-is-signed-by-its-actor.md),
+   [ADR 0064](adr/0064-the-signed-request-format.md));
 2. verifies the plan's authorship and approvals against its trust root, its
    expiry and lifetime, each step's precondition just before the step runs,
    the artifact against the rule the trust root sets for it in the
@@ -298,6 +301,27 @@ threshold of version N's admins and by a threshold of its own, and be exactly
 N+1: the root rotation of The Update Framework
 ([ADR 0052](adr/0052-trust-root-with-reading-and-break-glass-actions.md)).
 
+A version is one **canonical JSON document in a DSSE envelope**, named by the
+SHA-256 of its document and signed by its admins with SSH signatures in the
+namespace `trust-root@writ.thec1oud.uk`; each admin counts once towards a
+threshold, however many keys they hold, and no key serves two roles. Loading a
+version checks every rule of the format and a threshold of its own admins'
+signatures; rotating checks a threshold of the previous version's as well
+([ADR 0062](adr/0062-the-trust-root-document-format.md)). The format is
+specified in [trust-root.md](trust-root.md).
+
+**Policy** is evaluated with cedar-go against writ's own Cedar schema:
+principals are persons, CI and agents in groups; resources are environments,
+under their tier, and each step of a plan, under its environment; a plan's
+action is allowed only if it is allowed for the environment and for every
+step. Approvals are counted in Go, each person permitted to approve once, and
+reach Cedar in the request's context. writ's defaults (one approval in every
+tier, two people other than the author in production unless `solo: true`, the
+actions agents never get, break-glass for persons only) are `forbid` policies
+built into writ, so no trust root can remove them. Every policy is validated
+strictly when its trust root loads, and a request a policy fails to evaluate is
+refused ([ADR 0063](adr/0063-the-cedar-schema-and-the-default-policies.md)).
+
 The controller needs the trust root too, to show tiers and `solo: true` and to
 check approvals before reaching a host. It keeps every version in the store and
 walks the chain by the same rules from a version pinned at `writ init`, as a TUF
@@ -309,7 +333,10 @@ so a stale root cannot be kept in force by withholding its successor, and
 signers can be revoked outright or from the time they were compromised. That
 time is judged by an observer, never by the signer: a host accepts a signature
 by a key revoked from T only if it recorded that signature itself before T
-([ADR 0040](adr/0040-a-signatures-time-comes-from-an-observer.md)).
+([ADR 0040](adr/0040-a-signatures-time-comes-from-an-observer.md)). A trust
+root's own signatures are judged more strictly: a key revoked in any way stops
+counting for them at once, since the controller has no observer of its own to
+judge by ([ADR 0062](adr/0062-the-trust-root-document-format.md)).
 
 **Tiers** say what each environment is for, and are never inferred from its
 name; policy is written against them, so "production" means the same on every
@@ -503,8 +530,8 @@ against every value delivered in the run, before it is recorded or sent back:
 
 People sign with **Sigstore keyless through their organisation's OIDC
 provider**; CI signs with its **workload OIDC token**; each **AI agent has an
-identity of its own**, marked `kind: agent` in the trust root. By default
-agents may plan, and apply outside production; in production they may apply
+identity of its own**, marked `kind: agent` in the trust root. Agents may be
+allowed to plan, and to apply outside production; in production they can apply
 only a plan people have approved, and they may never approve, open a gate,
 thaw, unlock, decide an unknown step or propose a trust root. All of it is
 enforced on the host through signed requests. Every call that changes

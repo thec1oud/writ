@@ -5,8 +5,9 @@ that plan is carried out, with the approval verified on every host and every
 step checked, journaled and attributed.
 
 **Status:** designed, and being built. The spec, the plan format, the planner,
-plan rendering, and signed approvals, authorship and break-glass statements
-exist; nothing deploys yet. The design is in
+plan rendering, signed approvals, authorship and break-glass statements,
+signed requests, the trust root and its Cedar policy exist; nothing deploys
+yet. The design is in
 [docs/architecture.md](docs/architecture.md).
 
 - **[docs/architecture.md](docs/architecture.md)**: what writ does and how it is

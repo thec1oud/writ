@@ -27,6 +27,11 @@ var (
 	Authorship = Purpose{"authorship"}
 	// BreakGlass signs break-glass statements (ADR 0051).
 	BreakGlass = Purpose{"break-glass"}
+	// Request signs requests to hosts (ADR 0064).
+	Request = Purpose{"request"}
+	// TrustRoot signs versions of a trust root, as one of its admins
+	// (ADR 0062).
+	TrustRoot = Purpose{"trust-root"}
 )
 
 // Namespace returns the SSH signature namespace the purpose signs in.
