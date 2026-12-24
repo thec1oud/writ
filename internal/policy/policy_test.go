@@ -336,7 +336,9 @@ func TestApprovalsNeeded(t *testing.T) {
 		people := approvers(t, made, "bar", "baz", "qux", "applier")
 		permitAll(made, "corge", "applier", "foo")
 		root := made.Root(t)
-		// AND a plan whose authorship is signed by bar, and whose bytes name baz as author
+		// AND a plan whose authorship is signed by bar, and whose input author
+		// names baz: the plan format has no author member (ADR 0058), so an
+		// input is the nearest its bytes can come to claiming one
 		stepped := newPlan("foo", nil)
 		stepped.Inputs = map[string]string{"author": "baz"}
 		// AND approvals by bar and by qux
