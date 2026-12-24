@@ -68,8 +68,9 @@ digits; `writ init` pins that and the version's number (ADR 0047).
   optionally, `break_glass`;
 - `hosts`, by name: the host's signing `key` (ADR 0037), its pinned
   `ssh_host_key` and its `deploy_user` (ADR 0050), its secret `recipients`
-  (ADR 0030), whose form the secret stores' slice decides, and the
-  `services`, service units, it may restart or reload (ADR 0057);
+  (ADR 0030), whose form is decided with the secret stores, and the
+  `services`, service units, it may start, stop, restart or reload
+  (ADR 0057);
 - `profiles`, by name, none named `builtin` (ADR 0057): the `user` it runs
   as, empty for a user made per step; the paths it may `write`, each absolute;
   and its `network`, `none`, `loopback` or `any`;
@@ -109,7 +110,9 @@ signs nothing else (ADR 0051).
 **Loading** checks every rule above and the version's own signatures: a
 threshold of the admins it names, each counted once however many of their keys
 signed, by keys it lists for them and does not revoke. A signature that does
-not verify, or by any other key, is not counted, as TUF says.
+not verify, or by any other key, is not counted, as TUF says. Counting each
+admin once narrows ADR 0052's and ADR 0061's "each key counts once": an
+admin who signs with two keys is still one admin of the threshold.
 
 **Rotating** from a held version N accepts only a version that loads, is
 exactly N+1, and is signed as well by a threshold of version N's admins, by
@@ -124,7 +127,7 @@ expiry, the host's record of when it first saw a signature for a revocation
 from a time (ADR 0040). The package that reads trust roots never reads a
 clock.
 
-**Until v0.1 is released**, the slices that build the verifiers and the secret
+**Until v0.1 is released**, the work that builds the verifiers and the secret
 stores may add members to this version of the format, such as a key-signature
 rule for keys held in a KMS (ADR 0051). From the release, any change is a new
 format and a new payload type.
@@ -141,6 +144,9 @@ format and a new payload type.
   first, so the roles stay apart.
 - A revoked admin key stops counting for trust root signatures at once, even
   where the revocation is from a time.
+- Identities hold SSH keys only. The OIDC identities of v0.2 (ADRs 0031,
+  0053), and policies on the issuers people sign through, need a new format
+  and payload type.
 
 ## Alternatives considered
 

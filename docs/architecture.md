@@ -333,7 +333,10 @@ so a stale root cannot be kept in force by withholding its successor, and
 signers can be revoked outright or from the time they were compromised. That
 time is judged by an observer, never by the signer: a host accepts a signature
 by a key revoked from T only if it recorded that signature itself before T
-([ADR 0040](adr/0040-a-signatures-time-comes-from-an-observer.md)).
+([ADR 0040](adr/0040-a-signatures-time-comes-from-an-observer.md)). A trust
+root's own signatures are judged more strictly: a key revoked in any way stops
+counting for them at once, since the controller has no observer of its own to
+judge by ([ADR 0062](adr/0062-the-trust-root-document-format.md)).
 
 **Tiers** say what each environment is for, and are never inferred from its
 name; policy is written against them, so "production" means the same on every
@@ -527,8 +530,8 @@ against every value delivered in the run, before it is recorded or sent back:
 
 People sign with **Sigstore keyless through their organisation's OIDC
 provider**; CI signs with its **workload OIDC token**; each **AI agent has an
-identity of its own**, marked `kind: agent` in the trust root. By default
-agents may plan, and apply outside production; in production they may apply
+identity of its own**, marked `kind: agent` in the trust root. Agents may be
+allowed to plan, and to apply outside production; in production they can apply
 only a plan people have approved, and they may never approve, open a gate,
 thaw, unlock, decide an unknown step or propose a trust root. All of it is
 enforced on the host through signed requests. Every call that changes

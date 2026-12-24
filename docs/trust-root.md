@@ -12,8 +12,8 @@ specification.
 
 A version is a [DSSE](https://github.com/secure-systems-lab/dsse) envelope,
 as an attestation is ([attestations.md](attestations.md)), with the payload
-type `https://writ.thec1oud.uk/trust-root/v1`. It holds one signature per
-admin who signed, each an SSH signature in the namespace
+type `https://writ.thec1oud.uk/trust-root/v1`. It holds a signature by each
+key that signed, each an SSH signature in the namespace
 `trust-root@writ.thec1oud.uk`, and at most 64.
 
 - **Loading** a version accepts it only if a threshold of the admins it names
@@ -36,7 +36,8 @@ The document is JSON in canonical form (RFC 8785), at most 1 MiB, with every
 member written, none the format does not define, and no member repeated.
 Lists of names are sorted and hold each name once. A key is written
 `<type> <base64>`, exactly as OpenSSH writes a public key without its
-comment, and appears only once in a document.
+comment, and appears only once in a document. The example below is indented
+and in reading order; stored, its members are sorted and nothing is indented.
 
 ```json
 {
@@ -85,7 +86,7 @@ comment, and appears only once in a document.
 | `identities` | each principal's `kind` (`person`, `ci` or `agent`), `keys` and `groups`; a key's `storage` is `fido2` for a FIDO2 key type and only for one, `tpm` where the admins vouch that the key is in a TPM, or `software` |
 | `tiers` | every one of the six tiers, with its longest `plan_lifetime` |
 | `environments` | each environment's `tier`, `solo` (production only), `hosts`, allowed `profiles`, each artifact's rule, and optionally `break_glass` |
-| `hosts` | each host's signing `key`, pinned `ssh_host_key`, `deploy_user`, secret `recipients`, and the `services` it may restart or reload |
+| `hosts` | each host's signing `key`, pinned `ssh_host_key`, `deploy_user`, secret `recipients`, and the `services` it may start, stop, restart or reload |
 | `profiles` | each access profile's `user` (empty for one made per step), the absolute paths it may `write`, and its `network`: `none`, `loopback` or `any`; none is named `builtin` |
 | `sigstore` | each Sigstore instance's trusted root, kept as given |
 | `release` | the rule `writ-target`'s own releases must meet: always `sigstore` |

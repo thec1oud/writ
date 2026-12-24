@@ -26,7 +26,10 @@ are not in ADR 0037's list:
 Four of ADR 0052's actions are never sent to a host as requests: a plan is
 authorised by its authorship (ADR 0046), an approval and a break-glass
 statement are attestations of their own (ADRs 0046, 0051), and a trust root
-is proposed to its admins, not to hosts.
+is proposed to its admins, not to hosts. Delivering a signed trust root
+version to a host, which ADR 0052 allows from any principal the trust root
+names, is no action of the policy either: the version's own signatures are
+its authority.
 
 ## Decision
 
@@ -37,7 +40,8 @@ signature in the namespace `request@writ.thec1oud.uk` (ADR 0061).
 **Its payload is writ's own JSON document**, not an in-toto Statement, since
 most requests are about no subject; written in RFC 8785 canonical form and
 refused in any other, with every member written and no member the format does
-not define:
+not define, and at most 64 KiB, refused larger before its signature is
+checked (ADR 0057):
 
 - `writ_request`: the format, `1`;
 - `principal`: the identity making the request, as the trust root names it;
@@ -66,9 +70,15 @@ not define:
 **Verifying one** checks its signature first, then reads only the verified
 payload by the same rules (ADR 0061), and returns the key that signed it.
 
-**A host** (slice 7) then refuses, in addition to ADR 0037's checks, a request
-whose `host` is not its own name, and a request whose principal is not the
-identity that holds the signing key.
+**A host**, when `writ-target` is built, then refuses, in addition to
+ADR 0037's checks, a request whose `host` is not its own name, and a request
+whose principal is not the identity that holds the signing key.
+
+**Delivering a trust root is not a request of this format.** It is decided
+with `writ-target`'s protocol, which also carries what requests name only by
+hash, such as a plan and its approvals. It must work while a host's trust
+root has expired, when every request of this format is refused (ADR 0052),
+and let the controller learn which version such a host holds (ADR 0047).
 
 ## Consequences
 
@@ -78,6 +88,8 @@ identity that holds the signing key.
 - A request costs a nonce from the operating system and one signature.
 - An action added later to the policy is not requestable until this format
   says what a request for it holds.
+- A host whose trust root has expired can be given its successor only by the
+  delivery `writ-target`'s protocol defines.
 
 ## Alternatives considered
 
@@ -94,3 +106,7 @@ identity that holds the signing key.
   than one form for one moment, and freshness needs only seconds.
 - **The nonce in base64.** Rejected: hex has one form, and writ's digests are
   already written in it.
+- **Delivering a trust root as a request of this format, under an action of
+  its own.** Rejected: it needs the version's bytes as its body, and no
+  request of this format carries a body; what a request names by hash
+  travels by `writ-target`'s protocol, and so does a trust root.

@@ -87,15 +87,21 @@ trust root's own, so a trust root can add requirements and never remove one:
   person (ADR 0051).
 
 Their names hold a `:`, which no trust root's policy name can. An AI agent in
-production can therefore apply only a plan two people approved, since only
-people's approvals count.
+production can therefore apply only a plan people approved, two of them other
+than its author unless the environment sets `solo`, since only people's
+approvals count.
 
-**Nothing is allowed that no policy permits**, as Cedar decides. **A request
+**Nothing is allowed that no policy permits**, as Cedar decides. writ's
+defaults only forbid: what ADRs 0031 and 0039 say principals may do by
+default, such as an agent planning or applying outside production, is
+allowed only where a trust root's own policies permit it, and the defaults
+are limits no permit can pass. **A request
 that a policy fails to evaluate is refused**, whatever the other policies say,
 so a `forbid` that errors never lets a request through. **Applying a plan
 that installs an artifact under break-glass** needs `break-glass` of the
 applier as well as `apply`. A step's profile must be one its environment lists
-(ADR 0057), checked before Cedar; policy may narrow that further.
+(ADR 0062), checked before Cedar; policy may narrow that further, as
+ADR 0057 allows.
 
 **Every policy is validated when its trust root is loaded**, on every host and
 every controller: strictly, against writ's schema; and every entity a policy
@@ -145,6 +151,10 @@ naming the expiry, before Cedar is asked.
 - **Writing writ's own checks instead of cedar-go's validator.** Rejected: the
   validator follows Rust Cedar's and is checked against its corpus; writ's
   checks only add what it leaves out.
+- **Built-in permits for what ADR 0031 says agents may do.** Rejected: every
+  agent of every trust root would be allowed to plan, and to apply outside
+  production, until its admins wrote a `forbid` to stop it; a permit belongs
+  to the trust root that grants it.
 - **Groups of actions in the schema.** Rejected for now: fifteen actions are
   few enough to list, and an action group cannot be taken back once policies
   name it.

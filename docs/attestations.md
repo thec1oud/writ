@@ -31,7 +31,8 @@ envelope:
   it. It is a hint: a key is tried only if the keyid names it or is absent,
   and the signer is the key whose signature verifies.
 - An envelope may hold several signatures. An approval, an authorship
-  attestation and a break-glass statement hold exactly one.
+  attestation, a break-glass statement and a request hold exactly one; a
+  trust root holds one by each key that signed it.
 - Fields the envelope does not define are ignored, as DSSE requires. A name
   that appears twice in one object is refused.
 
@@ -107,8 +108,8 @@ change without changing what was signed.
 A request to a host is a DSSE envelope with the payload type
 `https://writ.thec1oud.uk/request/v1` and exactly one signature
 ([ADR 0064](adr/0064-the-signed-request-format.md)). Its payload is not an
-in-toto Statement but writ's own document, in canonical JSON, with every
-member written and none other accepted:
+in-toto Statement but writ's own document, in canonical JSON, at most 64 KiB,
+with every member written and none other accepted:
 
 ```json
 {
