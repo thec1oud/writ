@@ -1,6 +1,6 @@
 # ADR 0067 — Test helpers live in a test package beside the package whose values they build, never in a shared kit
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-24
 

@@ -1,6 +1,6 @@
 # ADR 0066 — A journal event is a canonical JSON document in a DSSE envelope, signed by the principal who recorded it and carrying what others signed
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-24
 

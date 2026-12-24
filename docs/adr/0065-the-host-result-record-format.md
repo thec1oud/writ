@@ -1,6 +1,6 @@
 # ADR 0065 — A host signs a result record for every request it verifies, naming the request, when it first saw it, and what came of it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Deciders:** @dullkingsman
 - **Date:** 2026-12-24
 
