@@ -37,7 +37,8 @@ Checked on 2026-12-24:
 **The trust root is a DSSE envelope** whose payload type is
 `https://writ.thec1oud.uk/trust-root/v1`, holding one JSON document, and
 signed by its admins, each signature an SSH signature in the namespace
-`trust-root@writ.thec1oud.uk` (ADR 0061).
+`trust-root@writ.thec1oud.uk` (ADR 0061). An envelope holds at most 64
+signatures, so that checking one is bounded work.
 
 **The document is written in RFC 8785 canonical form** and refused in any
 other, as a plan is (ADR 0058): at most 1 MiB; no member repeated; no member

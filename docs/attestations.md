@@ -1,7 +1,8 @@
 # Attestations
 
-The signed documents writ makes about plans and artifacts, and how they are
-signed. Every host checks them, with no server to ask, before it runs
+The signed documents writ makes about plans and artifacts, the requests it
+sends to hosts, and how they are signed. The trust root, which says whose
+signatures count, is specified in [trust-root.md](trust-root.md). Every host checks them, with no server to ask, before it runs
 anything. The decisions behind them are in
 [ADR 0061](adr/0061-attestations-in-writs-own-code-signed-as-ssh-signatures.md),
 [ADR 0046](adr/0046-approvals-are-signed-attestations-that-may-name-a-run.md)
@@ -101,6 +102,47 @@ A plan names a break-glass statement by the SHA-256 of the envelope's
 payload, written `sha256:<hex>`, never by the envelope's bytes, which can
 change without changing what was signed.
 
+## Requests
+
+A request to a host is a DSSE envelope with the payload type
+`https://writ.thec1oud.uk/request/v1` and exactly one signature
+([ADR 0064](adr/0064-the-signed-request-format.md)). Its payload is not an
+in-toto Statement but writ's own document, in canonical JSON, with every
+member written and none other accepted:
+
+```json
+{
+  "action": "skip",
+  "environment": "production",
+  "epoch": 7,
+  "host": "web-1",
+  "nonce": "<64 lowercase hex digits>",
+  "plan": "sha256:<hex>",
+  "principal": "alice",
+  "reason": "the migration already ran by hand",
+  "run": "r-2026-12-24-1",
+  "step": "migrate",
+  "time": "2026-12-24T10:00:00Z",
+  "writ_request": 1
+}
+```
+
+| Member | Holds |
+|---|---|
+| `principal` | the identity making the request, as the trust root names it; the host checks that it holds the signing key |
+| `action` | `inspect`, `apply`, `resume`, `retry`, `skip`, `decide`, `open-gate`, `roll-back`, `unlock`, `freeze` or `thaw` |
+| `host` | the host the request is for: no other host accepts it |
+| `environment` | the environment acted in |
+| `run`, `plan`, `epoch` | set for a run's actions (`apply`, `resume`, `retry`, `skip`, `decide`, `open-gate`, `roll-back`), with an epoch from 1 to 2^53−1; optional for `inspect`; empty, and 0, otherwise |
+| `step` | the plan's step id, for `retry`, `skip`, `decide` and `open-gate` only |
+| `reason` | required, not blank, for `apply`, `skip`, `decide`, `roll-back`, `unlock`, `freeze` and `thaw`; empty otherwise |
+| `nonce` | 32 random bytes, new for every request |
+| `time` | when it was made, in UTC to the second, used only for freshness |
+
+`plan`, `approve`, `propose-trust-root` and `break-glass` are never requested
+of a host: they are authorised from the attestations above, or by a trust
+root's admins.
+
 ## Signatures
 
 A signature is an [SSH signature](https://github.com/openssh/openssh-portable/blob/V_9_6_P1/PROTOCOL.sshsig)
@@ -113,6 +155,8 @@ another, nor as a git commit signature:
 | Approval | `approval@writ.thec1oud.uk` |
 | Authorship | `authorship@writ.thec1oud.uk` |
 | Break-glass | `break-glass@writ.thec1oud.uk` |
+| Request | `request@writ.thec1oud.uk` |
+| Trust root | `trust-root@writ.thec1oud.uk` |
 
 Accepted keys are the plain keys OpenSSH 9.6 accepts by default:
 
