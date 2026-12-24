@@ -91,6 +91,9 @@ type ResultFields struct {
 	Output string
 	// Truncated says whether Output was cut.
 	Truncated bool
+	// Undo says whether the host ran the step's undo, such as a built-in
+	// switch back and activation, rather than the step (ADRs 0028, 0056).
+	Undo bool
 }
 
 // VerifiedResult is a result record whose signature verified, read from its
@@ -116,6 +119,7 @@ type resultJSON struct {
 	Detail      string    `json:"detail"`
 	Output      string    `json:"output"`
 	Truncated   bool      `json:"truncated"`
+	Undo        bool      `json:"undo"`
 }
 
 // Output cuts a step's masked output for a record: at most its last
@@ -157,7 +161,7 @@ func Result(ctx context.Context, fields ResultFields, by signer.Signer) (Envelop
 		Environment: fields.Environment, Run: fields.Run, Step: fields.Step,
 		Received: plan.Time{Time: fields.Received}, Time: plan.Time{Time: fields.Time},
 		Outcome: string(fields.Outcome), Check: string(fields.Check), Detail: fields.Detail,
-		Output: fields.Output, Truncated: fields.Truncated,
+		Output: fields.Output, Truncated: fields.Truncated, Undo: fields.Undo,
 	})
 	if err != nil {
 		return Envelope{}, err
@@ -192,7 +196,7 @@ func VerifyResult(envelope Envelope, keys []ssh.PublicKey) (VerifiedResult, erro
 		Environment: read.Environment, Run: read.Run, Step: read.Step,
 		Received: read.Received.Time, Time: read.Time.Time,
 		Outcome: Outcome(read.Outcome), Check: Check(read.Check), Detail: read.Detail,
-		Output: read.Output, Truncated: read.Truncated,
+		Output: read.Output, Truncated: read.Truncated, Undo: read.Undo,
 	}
 	if err := checkResult(fields); err != nil {
 		return VerifiedResult{}, err
@@ -243,6 +247,9 @@ func checkResultRun(fields ResultFields) error {
 		return fmt.Errorf("a record of %s names no run", verb)
 	}
 	if fields.Step == "" {
+		if fields.Undo {
+			return errors.New("a record that names no step marks no undo: only a step has one")
+		}
 		return nil
 	}
 	if !verb.OfRun() {

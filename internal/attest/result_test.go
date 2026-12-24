@@ -65,7 +65,7 @@ func TestRecordingResults(t *testing.T) {
 			"writ_result": float64(1), "host": "foo", "request": "sha256:" + hashOf(payloadOf(t, bar)),
 			"action": "apply", "environment": "qux", "run": "baz", "step": "quux",
 			"received": "2026-01-02T03:04:05Z", "time": "2026-01-02T03:04:14Z", "outcome": "done",
-			"check": "passed", "detail": "", "output": "corge", "truncated": false,
+			"check": "passed", "detail": "", "output": "corge", "truncated": false, "undo": false,
 		}, document(t, payloadOf(t, envelope)))
 		// AND it verifies against foo's key with every field it was made with
 		verified, err := attest.VerifyResult(envelope, publicKeys(foo))
@@ -161,12 +161,26 @@ func TestRecordingResults(t *testing.T) {
 	})
 
 	t.Run("only a record of a step says whether the host ran the step's undo", func(t *testing.T) {
-		t.Skip("drafted: marks an undo only in a record of a step")
 		// GIVEN a record of the step foo's undo, a switch back (made)
+		undone := resultFields()
+		undone.Step, undone.Undo = "foo", true
+		host := newKey(t)
 		// AND a record of a freeze, which runs no step, marked as an undo
+		frozen := noStep(resultFields())
+		frozen.Undo = true
+
 		// WHEN each is made
+		envelope, undoneErr := attest.Result(context.Background(), undone, host)
+		_, frozenErr := attest.Result(context.Background(), frozen, newKey(t))
+
 		// THEN the first is made, and verifies as foo's undo
+		require.NoError(t, undoneErr)
+		verified, err := attest.VerifyResult(envelope, publicKeys(host))
+		require.NoError(t, err)
+		require.Equal(t, "foo", verified.Step)
+		require.True(t, verified.Undo)
 		// AND the second is refused, naming the step
+		require.ErrorContains(t, frozenErr, "step")
 	})
 
 	t.Run("only a run's actions run a step", func(t *testing.T) {
