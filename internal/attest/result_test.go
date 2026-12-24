@@ -160,6 +160,15 @@ func TestRecordingResults(t *testing.T) {
 		}
 	})
 
+	t.Run("only a record of a step says whether the host ran the step's undo", func(t *testing.T) {
+		t.Skip("drafted: marks an undo only in a record of a step")
+		// GIVEN a record of the step foo's undo, a switch back (made)
+		// AND a record of a freeze, which runs no step, marked as an undo
+		// WHEN each is made
+		// THEN the first is made, and verifies as foo's undo
+		// AND the second is refused, naming the step
+	})
+
 	t.Run("only a run's actions run a step", func(t *testing.T) {
 		// GIVEN a record of the step foo, for the action, one case each:
 		//   apply, for the run bar (made),
