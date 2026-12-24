@@ -909,6 +909,31 @@ func TestSigningRequests(t *testing.T) {
 		}
 	})
 
+	t.Run("a request over 64 KiB is neither made nor accepted", func(t *testing.T) {
+		// GIVEN fields foo whose reason makes a payload over 64 KiB
+		foo := requestFields(action.Freeze)
+		foo.Reason = strings.Repeat("a", attest.RequestSizeLimit)
+		by := &counting{Signer: newKey(t)}
+		// AND such a payload bar, signed by baz
+		baz := newKey(t)
+		small := payloadOf(t, makeRequest(t, requestFields(action.Freeze), baz))
+		bar := signed(t, baz, signer.Request, attest.RequestPayloadType,
+			bytes.Replace(small, []byte(`"reason":"corge"`), []byte(`"reason":"`+foo.Reason+`"`), 1), "")
+		// AND the key qux, which did not sign it
+		qux := newKey(t)
+
+		// WHEN a request is made from foo
+		_, made := attest.Request(context.Background(), foo, by)
+		// AND bar is verified against qux's key
+		_, verified := attest.VerifyRequest(bar, publicKeys(qux))
+
+		// THEN both are refused, naming the limit
+		require.ErrorContains(t, made, "64 KiB")
+		require.ErrorContains(t, verified, "64 KiB")
+		// AND nothing is signed
+		require.Zero(t, by.count)
+	})
+
 	t.Run("a request is accepted only as it was signed", func(t *testing.T) {
 		// GIVEN a request foo signed by bar
 		bar := newKey(t)

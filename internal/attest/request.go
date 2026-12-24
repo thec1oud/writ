@@ -30,6 +30,9 @@ const (
 	// MaxEpoch is the highest lease epoch a request can carry: the largest
 	// integer every JSON reader holds exactly.
 	MaxEpoch = 1<<53 - 1
+	// RequestSizeLimit is the largest request payload writ makes or reads,
+	// in bytes (ADRs 0057, 0064).
+	RequestSizeLimit = 64 << 10
 	// nonceSize is the number of random bytes in a request's nonce.
 	nonceSize = 32
 )
@@ -113,12 +116,19 @@ func Request(ctx context.Context, fields RequestFields, by signer.Signer) (Envel
 	if err != nil {
 		return Envelope{}, err
 	}
+	if len(payload) > RequestSizeLimit {
+		return Envelope{}, tooLarge(len(payload))
+	}
 	return seal(ctx, RequestPayloadType, payload, by, signer.Request)
 }
 
 // VerifyRequest verifies envelope as one request signed by one of keys, and
-// reads it from its verified payload by the same rules it is made by.
+// reads it from its verified payload by the same rules it is made by. A
+// payload over the size limit is refused before its signature is checked.
 func VerifyRequest(envelope Envelope, keys []ssh.PublicKey) (VerifiedRequest, error) {
+	if len(envelope.payload) > RequestSizeLimit {
+		return VerifiedRequest{}, tooLarge(len(envelope.payload))
+	}
 	payload, verified, err := open(envelope, signer.Request, RequestPayloadType, keys)
 	if err != nil {
 		return VerifiedRequest{}, err
@@ -139,6 +149,10 @@ func VerifyRequest(envelope Envelope, keys []ssh.PublicKey) (VerifiedRequest, er
 		return VerifiedRequest{}, errors.New("the request's nonce is not 32 bytes as 64 lowercase hex digits")
 	}
 	return VerifiedRequest{RequestFields: fields, Nonce: read.Nonce, Signer: verified}, nil
+}
+
+func tooLarge(size int) error {
+	return fmt.Errorf("the request is %d bytes; a request is at most %d (64 KiB)", size, RequestSizeLimit)
 }
 
 // decodeRequest reads a payload that must be a request in canonical form,
