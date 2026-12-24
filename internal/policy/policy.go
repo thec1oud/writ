@@ -45,7 +45,8 @@ type Request struct {
 	// open-gate.
 	Step string
 	// Approvals are the plan's approvals as counted, for apply, resume and
-	// roll-back.
+	// roll-back; a rollback plan's are those of the forward plan that
+	// carries its hash (ADR 0028).
 	Approvals Count
 }
 

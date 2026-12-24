@@ -115,7 +115,7 @@ func TestAuthorising(t *testing.T) {
 		made := trustroottest.NewWorld(t)
 		made.AddPerson(t, "foo")
 		made.AddEnvironment("bar", trustroot.Testing)
-		made.Profiles(t, "baz")
+		made.Profiles("baz")
 		environment := made.Document.Environments["bar"]
 		environment.Profiles = []string{"baz", "thud"}
 		made.Document.Environments["bar"] = environment
@@ -136,7 +136,7 @@ func TestAuthorising(t *testing.T) {
 	t.Run("a step whose profile its environment does not list is refused before any policy", func(t *testing.T) {
 		// GIVEN an environment foo listing the profile bar
 		made := trustroottest.NewWorld(t)
-		made.Profiles(t, "bar", "quux")
+		made.Profiles("bar", "quux")
 		made.AddEnvironment("foo", trustroot.Testing)
 		environment := made.Document.Environments["foo"]
 		environment.Profiles = []string{"bar"}
@@ -501,7 +501,7 @@ func TestApprovalsNeeded(t *testing.T) {
 	t.Run("a policy can restrict the access profiles an environment allows", func(t *testing.T) {
 		// GIVEN a policy allowing only the profile foo in environment bar
 		made := trustroottest.NewWorld(t)
-		made.Profiles(t, "foo", "qux")
+		made.Profiles("foo", "qux")
 		made.AddEnvironment("bar", trustroot.Testing)
 		environment := made.Document.Environments["bar"]
 		environment.Profiles = []string{"foo", "qux", "thud"}

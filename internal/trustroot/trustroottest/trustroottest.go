@@ -1,5 +1,3 @@
-// Package trustroottest builds trust roots for tests: keys, a valid
-// document, and envelopes signed by its admins.
 package trustroottest
 
 import (
@@ -181,7 +179,7 @@ func (made *World) AddEnvironment(name string, tier trustroot.Tier) {
 
 // Profiles defines access profiles with no access beyond the default
 // sandbox.
-func (made *World) Profiles(_ testing.TB, names ...string) {
+func (made *World) Profiles(names ...string) {
 	for _, name := range names {
 		made.Document.Profiles[name] = trustroot.Profile{Write: []string{}, Network: trustroot.NetworkNone}
 	}

@@ -176,7 +176,8 @@ type Host struct {
 	DeployUser string `json:"deploy_user"`
 	// Recipients are the host's secret recipients (ADR 0030), sorted.
 	Recipients []string `json:"recipients"`
-	// Services are the service units it may restart or reload, sorted.
+	// Services are the service units it may start, stop, restart or reload,
+	// sorted (ADR 0057).
 	Services []string `json:"services"`
 }
 
