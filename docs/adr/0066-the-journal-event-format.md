@@ -90,7 +90,9 @@ checked:
 - `paused`: the `step` the run stopped before (ADR 0029);
 - `resumed`: that a principal continued the run;
 - `unlocked`: that the run's lease was released, and the `reason`
-  (ADR 0026);
+  (ADR 0026). An unlocked run cannot continue: `unlocked` ends its journal,
+  and only `request` events of `inspect` and `result` events, to collect
+  what its hosts recorded, follow it;
 - `ended`: the run's final `state`, one of `done`, `failed`, `superseded`,
   `invalidated` and `rolled-back`, and the `step` it ended at for
   `superseded` and `invalidated`.
@@ -126,6 +128,16 @@ the result record that names its request (ADR 0040). The chain, the order of
   runs'.
 - A kind the controller needs later is added by an ADR that supersedes this
   one. A writ that does not know a kind refuses the event, naming it.
+- An approval has no size limit of its own (ADR 0046), and one whose
+  envelope would make its event over 256 KiB cannot be journaled: the
+  controller refuses such a run before it records `started`. The limit
+  `writ-target`'s protocol sets on what it carries (ADR 0057), approvals
+  included, is to leave room for an event.
+- A carried approval must be of the run's own plan, as ADR 0046 has it. A
+  rollback run on its forward plan's approvals (ADR 0028) needs this ADR
+  superseded when pre-approved rollback is designed, with the plan format
+  version that carries the rollback hash, in the second milestone
+  (ADRs 0053, 0058).
 
 ## Alternatives considered
 

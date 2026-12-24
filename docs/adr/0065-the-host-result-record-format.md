@@ -32,6 +32,11 @@ ran, not one a request named.
 A record made only for steps would leave `unlock`, `freeze`, `thaw` and
 `inspect` with no observer, and a refusal with nothing the host signed.
 
+A step's undo is a property of the step, not a step of its own (ADR 0058):
+a built-in step's undo switches back and activates again after a failed
+check (ADRs 0028, 0056), so a record of it names the same step as the record
+of the step itself, and the journal must tell the two apart.
+
 ## Decision
 
 **A host makes a result record for every request that verifies**: whose
@@ -75,7 +80,9 @@ checked:
   host before the record is made (ADR 0049), with each byte that begins no
   UTF-8 character replaced by U+FFFD, and a character the cut went through
   left out; empty when no step ran;
-- `truncated`: whether output was cut to fit.
+- `truncated`: whether output was cut to fit;
+- `undo`: whether what the host ran was the step's undo rather than the
+  step, and `false` when no step ran.
 
 **A host keeps every record it makes**, returns each in its answer to the
 request that caused it while that connection stands, and returns a run's records to any later request
@@ -121,6 +128,8 @@ rules (ADR 0061).
   digest names all of it.
 - **The whole output in the record.** Rejected: output has no bound, and a
   record crosses the SSH channel, the journal and every view derived from it.
+- **An undo as a step id of its own.** Rejected: step ids are derived from
+  what a step is (ADR 0058), and an undo is part of the step it reverses.
 - **Output as bytes, in base64.** Rejected: the journal and its views show
   output as text, and base64 hides a masking marker from anyone reading the
   record.

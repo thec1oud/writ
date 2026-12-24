@@ -174,6 +174,7 @@ with every member written and none other accepted:
   "step": "web.activate",
   "time": "2026-12-24T10:00:09Z",
   "truncated": false,
+  "undo": false,
   "writ_result": 1
 }
 ```
@@ -191,6 +192,7 @@ with every member written and none other accepted:
 | `detail` | for every outcome but `done`, the check or rule that failed, never a payload or a value |
 | `output` | for a step, at most the last 16 KiB of its output, masked on the host, each byte that begins no UTF-8 character replaced by U+FFFD |
 | `truncated` | whether the output was cut |
+| `undo` | whether the host ran the step's undo, such as a switch back, rather than the step; `false` when no step ran |
 
 ## Journal events
 
@@ -239,7 +241,7 @@ of those bytes. Its payload is writ's own document, in canonical JSON, at most
 | `decided` | run | `step`, `decision` (`done`, `rerun` or `end`), `reason` |
 | `paused` | run | `step` |
 | `resumed` | run | nothing more |
-| `unlocked` | run | `reason` |
+| `unlocked` | run | `reason`; it ends the run, and only `inspect` requests and results follow it |
 | `ended` | run | `state` (`done`, `failed`, `superseded`, `invalidated` or `rolled-back`), and `step` for `superseded` and `invalidated` |
 | `frozen`, `thawed` | environment | `reason` |
 
