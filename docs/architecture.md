@@ -164,6 +164,12 @@ request it:
    lost the connection, or a different machine resuming the run, collects them
    afterwards.
 
+Every request whose signature verifies gets a **result record** signed by the
+host, whether the host refused it, carried it out or ran a step for it. The
+record names the request by its digest, when the host first saw it, the
+outcome, the step's check and its masked output
+([ADR 0065](adr/0065-the-host-result-record-format.md)).
+
 It runs as an **unprivileged deploy user**. Each access profile is a template
 unit an administrator installed, fixing the user, sandbox and access of every
 step that uses it. Built-in steps (receive, install, switch, activate, check)
@@ -543,7 +549,11 @@ uses short-lived SSH certificates
 ### Audit
 
 Each journal event carries the hash of the one before it and the signature of
-its actor: the principal for what was asked, the host for what happened. On a
+its actor: the principal for what was asked, the host for what happened. An
+event is signed by the principal whose writ recorded it, and carries the
+requests, host result records and approvals it records whole, each under its
+own signer; a freeze and a thaw go in a journal of their environment's
+([ADR 0066](adr/0066-the-journal-event-format.md)). On a
 team store the bucket keeps events under **write-once retention** (S3 Object
 Lock in compliance mode, or its equivalent), so storage itself refuses a
 rewrite. Anchoring the chain to a transparency log is on the road map. `writ

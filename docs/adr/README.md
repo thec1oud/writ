@@ -80,6 +80,9 @@ pull request that brings it, as the last change before merging, and its
 | [0062](0062-the-trust-root-document-format.md) | The trust root is one canonical JSON document of a versioned format, in a DSSE envelope signed by its admins | Accepted |
 | [0063](0063-the-cedar-schema-and-the-default-policies.md) | Policy is evaluated with cedar-go against writ's own Cedar schema, with writ's defaults as forbid policies no trust root can remove | Accepted |
 | [0064](0064-the-signed-request-format.md) | A request to a host is a canonical JSON document in a DSSE envelope, naming the host it is for, its reason and its step | Accepted |
+| [0065](0065-the-host-result-record-format.md) | A host signs a result record for every request it verifies, naming the request, when it first saw it, and what came of it | Proposed |
+| [0066](0066-the-journal-event-format.md) | A journal event is a canonical JSON document in a DSSE envelope, signed by the principal who recorded it and carrying what others signed | Proposed |
+| [0067](0067-test-helpers-live-beside-the-package-they-build-for.md) | Test helpers live in a test package beside the package whose values they build, never in a shared kit | Proposed |
 
 ## Writing one
 
