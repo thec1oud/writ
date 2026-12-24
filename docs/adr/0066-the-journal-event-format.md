@@ -90,12 +90,16 @@ checked:
 - `paused`: the `step` the run stopped before (ADR 0029);
 - `resumed`: that a principal continued the run;
 - `unlocked`: that the run's lease was released, and the `reason`
-  (ADR 0026). An unlocked run cannot continue: `unlocked` ends its journal,
-  and only `request` events of `inspect` and `result` events, to collect
-  what its hosts recorded, follow it;
+  (ADR 0026). An unlocked run cannot continue, and the lease is released
+  without waiting for hosts that may not answer: after `unlocked`, only
+  `request` events of the `unlock` sent to its hosts and of `inspect`, and
+  `result` events, follow;
 - `ended`: the run's final `state`, one of `done`, `failed`, `superseded`,
   `invalidated` and `rolled-back`, and the `step` it ended at for
-  `superseded` and `invalidated`.
+  `superseded` and `invalidated`. It is the last event of its journal, and
+  is recorded only once every step the run started has a result or is past
+  its timeout, since the final state releases the lease and no step may hold
+  one past its timeout (ADRs 0026, 0056).
 
 **The kinds of an environment's journal:** `frozen` and `thawed`, each with
 its `reason`; and `request` and `result`, for the freeze or thaw sent to each
@@ -106,13 +110,14 @@ A `reason` is required, not blank, exactly where a kind above names one.
 **Making an event** refuses any of these rules before anything is signed.
 **Verifying one** checks its signature first, then reads only the verified
 payload by the same rules (ADR 0061), and returns the envelopes it carries,
-unverified: the journal verifies each against the trust root, a request by
-its principal (ADR 0064), a result by its host (ADR 0065) and an approval by
-its approver (ADR 0046); refuses one that does not belong to the journal:
-a request or result of another environment, or in a run's journal of another
-run, and an approval of another plan or naming another run; and judges a key revoked from a time by
-the result record that names its request (ADR 0040). The chain, the order of
-`seq` and the store's write-once rule are the journal's to check too.
+unverified: the journal verifies each against the trust root, a request by its
+principal (ADR 0064), a result by its host (ADR 0065) and an approval by its
+approver (ADR 0046); refuses one that does not belong to the journal: a
+request or result of another environment, or in a run's journal of another
+run, and an approval of another plan or naming another run; and judges a key
+revoked from a time by the result record that names its request (ADR 0040).
+The chain, the order of `seq` and the store's write-once rule are the
+journal's to check too.
 
 ## Consequences
 
@@ -130,7 +135,8 @@ the result record that names its request (ADR 0040). The chain, the order of
   one. A writ that does not know a kind refuses the event, naming it.
 - An approval has no size limit of its own (ADR 0046), and one whose
   envelope would make its event over 256 KiB cannot be journaled: the
-  controller refuses such a run before it records `started`. The limit
+  controller refuses such a run before it records `started`, and opens no
+  gate on such an approval. The limit
   `writ-target`'s protocol sets on what it carries (ADR 0057), approvals
   included, is to leave room for an event.
 - A carried approval must be of the run's own plan, as ADR 0046 has it. A

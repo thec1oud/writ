@@ -15,8 +15,8 @@ signed by such a key "by the host-signed record that observed the request".
 No ADR says what a result record holds, and four parts of writ read one:
 
 - `writ-target` writes them, and returns them to any controller allowed to
-  `inspect` (ADRs 0050, 0052), so a run interrupted on one machine is finished from
-  another (ADR 0025);
+  `inspect` (ADRs 0050, 0052), so a run interrupted on one machine is
+  finished from another (ADR 0025);
 - the journal carries them, and `writ verify` checks them from any machine
   (ADR 0032);
 - the controller settles each step from them: done only when its check passes,
@@ -85,9 +85,9 @@ checked:
   step, and `false` when no step ran.
 
 **A host keeps every record it makes**, returns each in its answer to the
-request that caused it while that connection stands, and returns a run's records to any later request
-allowed to `inspect` that run. A step that is still running has no record
-yet.
+request that caused it while that connection stands, and returns a run's
+records to any later request allowed to `inspect` that run. A step that is
+still running has no record yet.
 
 **Making a record** refuses any of these rules before anything is signed.
 **Verifying one** checks its signature first, against the key the trust root

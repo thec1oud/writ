@@ -151,8 +151,9 @@ root's admins.
 
 ## Result records
 
-A host makes a result record of every request whose signature it verified,
-whether it refused the request, carried it out, or ran a step for it
+A host makes a result record of every request that verifies, its signature
+and then its format, whether it refused the request, carried it out, or ran a
+step for it
 ([ADR 0065](adr/0065-the-host-result-record-format.md)). It is a DSSE envelope
 with the payload type `https://writ.thec1oud.uk/result/v1` and exactly one
 signature, made with the host's own key, which the trust root lists for the
@@ -241,8 +242,8 @@ of those bytes. Its payload is writ's own document, in canonical JSON, at most
 | `decided` | run | `step`, `decision` (`done`, `rerun` or `end`), `reason` |
 | `paused` | run | `step` |
 | `resumed` | run | nothing more |
-| `unlocked` | run | `reason`; it ends the run, and only `inspect` requests and results follow it |
-| `ended` | run | `state` (`done`, `failed`, `superseded`, `invalidated` or `rolled-back`), and `step` for `superseded` and `invalidated` |
+| `unlocked` | run | `reason`; it ends the run, and only the `unlock` and `inspect` requests sent to its hosts, and results, follow it |
+| `ended` | run | `state` (`done`, `failed`, `superseded`, `invalidated` or `rolled-back`), and `step` for `superseded` and `invalidated`; the last event, once every step started has a result or is past its timeout |
 | `frozen`, `thawed` | environment | `reason` |
 
 Every member a kind does not set is empty, 0 or `null`. A carried request or

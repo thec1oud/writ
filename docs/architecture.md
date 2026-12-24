@@ -164,10 +164,11 @@ request it:
    lost the connection, or a different machine resuming the run, collects them
    afterwards.
 
-Every request whose signature verifies gets a **result record** signed by the
-host, whether the host refused it, carried it out or ran a step for it. The
-record names the request by its digest, when the host first saw it, the
-outcome, the step's check and its masked output
+Every request that verifies, its signature and then its format, gets a
+**result record** signed by the host, whether the host refused it, carried it
+out or ran a step for it. The record names the request by its digest, when the
+host first saw it, the outcome, the step's check, whether it was the step's
+undo, and its masked output
 ([ADR 0065](adr/0065-the-host-result-record-format.md)).
 
 It runs as an **unprivileged deploy user**. Each access profile is a template
